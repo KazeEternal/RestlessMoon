@@ -153,7 +153,7 @@ Logins use PBKDF2 password hashes. The site has login lockout, CSRF protection a
 You need the [.NET 8 SDK](https://dotnet.microsoft.com/download) or newer.
 
 ```
-git clone <this repository>
+git clone https://github.com/KazeEternal/RestlessMoon.git
 cd RestlessMoon
 dotnet build RestlessMoon.slnx -c Release
 dotnet run --project src/RestlessMoon.Server -c Release
