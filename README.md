@@ -41,6 +41,7 @@ an internet VPS.
 | Web admin site: lobbies, players, bans, live logs | ✅ works |
 | Matchmaking with strangers (public games, quick match) | ⏳ not implemented yet; play with friends through parties and invites |
 | Leaderboards and stat screens | ⏳ requests captured, not implemented (planned as an admin opt-in) |
+| PS3 version on the RPCS3 emulator | ❓ not tested yet (same game as on the PS3, so it may already work) |
 | Xbox 360 version, on a real console | ❓ not investigated yet |
 | Xbox 360 version, on the Xenia emulator | ❓ not investigated yet |
 | Recompiled (static recompilation) ports of Fuse | ❓ not investigated yet |
@@ -97,6 +98,8 @@ parties and game management, so a small VPS or a Raspberry Pi is plenty.
 **Exploring:**
 - [ ] **Xbox 360 version:** how it reaches Blaze, and whether it can be redirected (it may need a modded
   console).
+- [ ] **RPCS3** (PS3 emulator): test the PS3 version against RestlessMoon. Pointing RPCS3's DNS setting at the
+  server should be all it needs.
 - [ ] **Xenia** (Xbox 360 emulator): whether the 360 version can reach RestlessMoon from Xenia's
   networking.
 - [ ] **Recompiled ports** (static recompilation of Fuse): what their online code expects from the
