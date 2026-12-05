@@ -30,7 +30,8 @@ an internet VPS.
 |---|---|
 | Going online (redirector, ProtoSSL handshake, PSN ticket login) | ✅ works |
 | Parties (playgroups) and the friends list | ✅ works |
-| Creating and joining co-op games, campaign stages | ✅ works |
+| Creating co-op games, and joining friends' games (party, friends list) | ✅ works |
+| Campaign stages | ✅ works |
 | Echelon mode, through to the end of the match and back to the lobby | ✅ works |
 | PSN invites | ✅ works |
 | Host migration when the host quits | ✅ works |
@@ -38,11 +39,12 @@ an internet VPS.
 | An old host rejoining the game it left | ✅ works |
 | Built-in DNS server (no hosts file or Pi-hole needed) | ✅ works |
 | Web admin site: lobbies, players, bans, live logs | ✅ works |
+| Matchmaking with strangers (public games, quick match) | ⏳ not implemented yet; play with friends through parties and invites |
 | Leaderboards and stat screens | ⏳ requests captured, not implemented (planned as an admin opt-in) |
 | Xbox 360 version | ❓ not investigated yet |
 
 Gameplay traffic goes **directly between the consoles** (peer-to-peer). The server only handles login,
-matchmaking and game management, so a small VPS or a Raspberry Pi is plenty.
+parties and game management, so a small VPS or a Raspberry Pi is plenty.
 
 ---
 
@@ -51,7 +53,7 @@ matchmaking and game management, so a small VPS or a Raspberry Pi is plenty.
 ```
  PS3 ──DNS──> RestlessMoon DNS      *.ea.com → RestlessMoon's IP, everything else relayed
  PS3 ──TLS──> gosredirector.ea.com:42127    (RestlessMoon) → "your Blaze server is here"
- PS3 ──TLS──> Blaze on :42127               login, parties, matchmaking, host migration
+ PS3 ──TLS──> Blaze on :42127               login, parties, games, host migration
  PS3 <──P2P UDP──> PS3                      the game itself, server not involved
 ```
 
@@ -80,6 +82,8 @@ matchmaking and game management, so a small VPS or a Raspberry Pi is plenty.
 - [x] Deploy kits for a Linux VPS, Raspberry Pi and Windows
 
 **Next:**
+- [ ] **Matchmaking with strangers** (public games and quick match): capture what Fuse asks for, then place
+  the player in an open public game that fits, or answer "no match" so the game offers to host.
 - [ ] **Leaderboards and stat screens**, as an admin opt-in: keep per-player totals from match reports, and
   answer `FusePointsLB`.
 - [ ] **Move to .NET 10** (.NET 8 is out of support; it already runs on 10 through roll-forward).
@@ -200,6 +204,7 @@ These docs come from tracing real console traffic and the game's network code:
 
 Help is welcome, especially in these areas:
 
+- **Matchmaking:** GameManager startMatchmaking (0x0D) and cancelMatchmaking (0x0E) aren't handled yet.
 - **Leaderboards and stats:** Fuse asks for `FusePointsLB` (Stats commands 0x0A, 0x12, 0x15, 0x16). Match reports
   are already captured.
 - **Testing:** other regions or versions of Fuse, more players, and play over the internet between different
