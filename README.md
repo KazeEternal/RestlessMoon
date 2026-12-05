@@ -110,15 +110,17 @@ parties and game management, so a small VPS or a Raspberry Pi is plenty.
 
 ## Running a server
 
-Ready-made kits are built from this repository. Full instructions are in **[docs/deploy.md](docs/deploy.md)**.
+Download a ready-made kit from the **[Releases page](https://github.com/KazeEternal/RestlessMoon/releases)**, or
+use the container image. Full instructions are in **[docs/deploy.md](docs/deploy.md)**.
 
 | Platform | Kit | Notes |
 |---|---|---|
 | Linux VPS (Ubuntu or Debian) | `restlessmoon-linux.tar.gz` | `install.sh` sets up a sandboxed systemd service. Tested on Ubuntu 26.04. |
 | Raspberry Pi 3, 4, 5 or Zero 2 W | `restlessmoon-raspberrypi.tar.gz` | Same installer. The Pi Zero/Zero W/Pi 1 can't run .NET. |
 | Windows 10/11 | `restlessmoon-windows.zip` | `start.bat`, or `install.ps1` to start at boot. |
+| Docker (x64 or ARM) | `ghcr.io/kazeeternal/restlessmoon` | Pass `--advertise-host <server IP>`. See the Docker section of the deploy guide. |
 
-All kits need the **ASP.NET Core runtime 8 or newer**.
+All kits need the **ASP.NET Core runtime 8 or newer**. The container image already includes it.
 
 The server needs these ports reachable from the PS3s:
 

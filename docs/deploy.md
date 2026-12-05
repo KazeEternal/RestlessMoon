@@ -1,6 +1,8 @@
 # Deploying RestlessMoon
 
-There are three kits, built into `artifacts/` (not committed):
+There are three kits, plus a container image. Download the kits from the
+[Releases page](https://github.com/KazeEternal/RestlessMoon/releases). Check them against `SHA256SUMS.txt`, which
+is attached to each release.
 
 | kit | for |
 |---|---|
@@ -81,12 +83,45 @@ Not yet tested on real Pi hardware.
 To stop the always-on server, run `Stop-ScheduledTask RestlessMoon`. To remove it, run
 `Unregister-ScheduledTask RestlessMoon`.
 
+## Docker (any Linux host, x64 or ARM)
+
+Each release is also published as a container image: `ghcr.io/kazeeternal/restlessmoon`. The tags are
+`latest` and the version number, for example `0.1.0`.
+
+```
+docker run -d --name restlessmoon --restart unless-stopped   -p 53:53/udp -p 53:53/tcp -p 42127:42127 -p 127.0.0.1:8443:8443   -v restlessmoon-data:/data   ghcr.io/kazeeternal/restlessmoon --advertise-host SERVER_IP
+```
+
+- **`--advertise-host` is required.** Inside a container, the server can't see the host's real address. Use the IP
+  that the PS3s reach: the LAN IP at home, or the public IP on a VPS.
+- **Free port 53 first.** On Ubuntu, systemd-resolved's stub listener holds it. Turn it off the same way
+  `deploy/linux/install.sh` does (`DNSStubListener=no`).
+- **Admin site:** the command above publishes 8443 on 127.0.0.1 only. Open it on the server itself, or through an
+  SSH tunnel. The setup code is in the logs: `docker logs restlessmoon`.
+- **Settings, accounts and certificates** live in the `restlessmoon-data` volume, so they survive updates.
+  - To update: `docker pull ghcr.io/kazeeternal/restlessmoon`.
+  - Then remove the container and run the same `docker run` command again.
+- Any other option from `--help` can go after the image name.
+
 ## Building the kits
 
 ```
-dotnet publish src/RestlessMoon.Server/RestlessMoon.Server.csproj -c Release -o <out-any>
-dotnet publish src/RestlessMoon.Server/RestlessMoon.Server.csproj -c Release -r win-x64 --self-contained false -o <out-win>
+deploy/build-kits.sh 0.1.0 artifacts
 ```
 
-- **Linux and Pi:** `<out-any>`, plus `deploy/linux/*`, in a `restlessmoon/app` layout.
-- **Windows:** `<out-win>`, plus `deploy/windows/*`, in a `RestlessMoon/app` layout.
+This builds all three kits and `SHA256SUMS.txt` into `artifacts/`. It needs the .NET 8 SDK or newer, and runs on
+Linux, macOS, or Git Bash on Windows.
+
+## Publishing a release (maintainers)
+
+The workflow `.github/workflows/release.yml` runs when a version tag is pushed. It does two things:
+- builds the kits and attaches them to a new GitHub Release, with notes generated from the commits;
+- builds the container image for amd64, arm64 and arm/v7, and pushes it to GitHub Packages (ghcr.io).
+
+```
+git tag -a v0.1.0 -m "RestlessMoon 0.1.0"
+git push github v0.1.0
+```
+
+To test the build without releasing, run the workflow by hand from the Actions tab. It builds the kits and
+image, but doesn't publish anything.
