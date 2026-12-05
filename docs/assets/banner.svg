@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="RestlessMoon: online co-op for Fuse, restored">
+  <!-- RestlessMoon banner. Copyright (C) 2026 Kyle A. Peplow (KazeEternal/Cruxics). AGPL-3.0-or-later. Original artwork. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#070b1a"/>
+      <stop offset="0.6" stop-color="#101a3a"/>
+      <stop offset="1" stop-color="#1b2552"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#9fc3ff" stop-opacity="0.55"/>
+      <stop offset="0.45" stop-color="#6ea8fe" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#6ea8fe" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="moonFace" cx="0.38" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#fbfdff"/>
+      <stop offset="0.7" stop-color="#d9e6ff"/>
+      <stop offset="1" stop-color="#a9c1ee"/>
+    </radialGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#b9d3ff"/>
+    </linearGradient>
+    <linearGradient id="orbit" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff8a3d" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ff8a3d" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#ffd166" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="crescent">
+      <rect width="1280" height="360" fill="black"/>
+      <circle cx="255" cy="180" r="96" fill="white"/>
+      <circle cx="298" cy="150" r="88" fill="black"/>
+    </mask>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="1.2"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="360" fill="url(#sky)"/>
+
+  <!-- stars -->
+  <g fill="#ffffff">
+    <circle cx="70" cy="48" r="1.4" opacity=".8"/><circle cx="140" cy="300" r="1.1" opacity=".6"/>
+    <circle cx="420" cy="40" r="1.6" opacity=".9"/><circle cx="520" cy="96" r="1" opacity=".5"/>
+    <circle cx="610" cy="30" r="1.2" opacity=".7"/><circle cx="700" cy="300" r="1.3" opacity=".6"/>
+    <circle cx="780" cy="58" r="1" opacity=".5"/><circle cx="860" cy="318" r="1.5" opacity=".8"/>
+    <circle cx="940" cy="40" r="1.2" opacity=".7"/><circle cx="1010" cy="110" r="1" opacity=".5"/>
+    <circle cx="1090" cy="36" r="1.7" opacity=".9"/><circle cx="1180" cy="80" r="1.1" opacity=".6"/>
+    <circle cx="1230" cy="290" r="1.3" opacity=".7"/><circle cx="1150" cy="320" r="1" opacity=".5"/>
+    <circle cx="380" cy="320" r="1.2" opacity=".6"/><circle cx="40" cy="200" r="1" opacity=".5"/>
+    <circle cx="480" cy="260" r="1" opacity=".4"/><circle cx="1260" cy="170" r="1.2" opacity=".6"/>
+  </g>
+  <g fill="#ffffff" opacity=".95">
+    <path d="M1196 222 l3 9 9 3 -9 3 -3 9 -3 -9 -9 -3 9 -3z"/>
+    <path d="M120 120 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z" opacity=".8"/>
+    <path d="M560 300 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" opacity=".7"/>
+  </g>
+
+  <!-- moon -->
+  <circle cx="255" cy="180" r="170" fill="url(#glow)"/>
+  <g mask="url(#crescent)">
+    <circle cx="255" cy="180" r="96" fill="url(#moonFace)"/>
+    <circle cx="215" cy="210" r="11" fill="#a9c1ee" opacity=".5"/>
+    <circle cx="190" cy="160" r="6" fill="#a9c1ee" opacity=".45"/>
+    <circle cx="232" cy="248" r="7" fill="#a9c1ee" opacity=".4"/>
+  </g>
+  <!-- orbit streak: the moon that won't stay down -->
+  <ellipse cx="255" cy="180" rx="150" ry="34" fill="none" stroke="url(#orbit)" stroke-width="3" transform="rotate(-18 255 180)" filter="url(#soft)"/>
+  <circle cx="392" cy="140" r="4.5" fill="#ffd166"/>
+
+  <!-- title -->
+  <text x="450" y="178" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="92" font-weight="800" letter-spacing="2" fill="url(#title)">RestlessMoon</text>
+  <text x="454" y="226" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="27" font-weight="500" fill="#9fb4dc" letter-spacing="1">Online co-op for Fuse (PS3), restored</text>
+  <rect x="454" y="250" width="380" height="3" rx="1.5" fill="#ff8a3d" opacity=".85"/>
+  <text x="454" y="286" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="18" fill="#7f8fb3" letter-spacing="3">BLAZE SERVER  ·  BUILT-IN DNS  ·  PRESERVATION PROJECT</text>
+</svg>

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <Content Update="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RestlessMoon.Logging\RestlessMoon.Logging.csproj" />
+    <ProjectReference Include="..\RestlessMoon.Dns\RestlessMoon.Dns.csproj" />
+    <ProjectReference Include="..\RestlessMoon.Auth\RestlessMoon.Auth.csproj" />
+    <ProjectReference Include="..\RestlessMoon.Blaze\RestlessMoon.Blaze.csproj" />
+    <ProjectReference Include="..\RestlessMoon.ProtoSsl\RestlessMoon.ProtoSsl.csproj" />
+    <ProjectReference Include="..\RestlessMoon.BlazeProtocol\RestlessMoon.BlazeProtocol.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <!-- Run on a newer .NET when 8 is not installed (8 is out of support; Ubuntu 26.04 ships only 10). -->
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <!-- Ship the license and notices with every build and kit (AGPL, and BouncyCastle's MIT notice). -->
+  <ItemGroup>
+    <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\NOTICE.md" Link="NOTICE.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

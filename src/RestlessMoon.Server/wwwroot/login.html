@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- RestlessMoon - Copyright (C) 2026 Kyle A. Peplow (KazeEternal/Cruxics)
+     SPDX-License-Identifier: AGPL-3.0-or-later
+     See LICENSE and NOTICE.md (additional terms under AGPL-3.0 section 7). -->
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>RestlessMoon - Sign in</title>
+<link rel="stylesheet" href="/style.css"/>
+</head>
+<body>
+<div class="center">
+  <div class="loginbox">
+    <h2><span style="color:var(--accent)">&#9790;</span> RestlessMoon</h2>
+
+    <form id="login" style="display:none">
+      <p class="muted">Sign in to the admin site.</p>
+      <label for="lu">Username</label>
+      <input id="lu" autocomplete="username" required/>
+      <label for="lp">Password</label>
+      <input id="lp" type="password" autocomplete="current-password" required/>
+      <button class="primary" type="submit">Sign in</button>
+      <div class="err" id="lerr"></div>
+    </form>
+
+    <form id="setup" style="display:none">
+      <p class="muted">First start: create the owner account. The setup code is printed in the server console
+        and saved in <span class="mono">data/setup-code.txt</span> next to the server.</p>
+      <label for="sc">Setup code</label>
+      <input id="sc" autocomplete="one-time-code" required/>
+      <label for="su">Username</label>
+      <input id="su" autocomplete="username" required/>
+      <label for="sp">Password (10+ characters)</label>
+      <input id="sp" type="password" autocomplete="new-password" minlength="10" required/>
+      <label for="sp2">Password again</label>
+      <input id="sp2" type="password" autocomplete="new-password" minlength="10" required/>
+      <button class="primary" type="submit">Create owner account</button>
+      <div class="err" id="serr"></div>
+    </form>
+  </div>
+</div>
+<footer class="credit">
+  <!-- Attribution required by the additional terms (AGPL-3.0 section 7(b)) in NOTICE.md. Keep it. -->
+  RestlessMoon by Kyle A. Peplow (KazeEternal/Cruxics) &middot; free software under the
+  <a href="https://www.gnu.org/licenses/agpl-3.0.html" rel="noopener" target="_blank">GNU AGPL v3</a>
+  &middot; not affiliated with EA, Insomniac Games or Sony
+</footer>
+<script src="/login.js"></script>
+</body>
+</html>

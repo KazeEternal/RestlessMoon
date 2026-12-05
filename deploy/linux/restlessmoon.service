@@ -1,0 +1,32 @@
+# RestlessMoon - Copyright (C) 2026 Kyle A. Peplow (KazeEternal/Cruxics)
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# See LICENSE and NOTICE.md (additional terms under AGPL-3.0 section 7).
+[Unit]
+Description=RestlessMoon (Fuse Blaze server, DNS, admin site)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=restlessmoon
+Group=restlessmoon
+WorkingDirectory=/opt/restlessmoon
+# PUBLIC_IP is filled in by install.sh.
+# Built for .NET 8; run on a newer runtime (e.g. Ubuntu 26.04 only ships .NET 10).
+Environment=DOTNET_ROLL_FORWARD=Major
+# The server needs no culture data; this avoids a startup abort when libicu is missing.
+Environment=DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
+ExecStart=/usr/bin/dotnet /opt/restlessmoon/RestlessMoon.Server.dll --advertise-host PUBLIC_IP --data-dir /var/lib/restlessmoon
+Restart=on-failure
+RestartSec=5
+# Lets the service bind ports below 1024 (DNS 53, Blaze 443) without running as root.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/restlessmoon /opt/restlessmoon/logs
+
+[Install]
+WantedBy=multi-user.target

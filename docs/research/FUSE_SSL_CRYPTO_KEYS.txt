@@ -1,0 +1,241 @@
+=============================================================================
+FUSE - SSL/TLS Encryption Keys and Certificate Analysis
+=============================================================================
+Generated: 2026-07-12 16:48:43
+
+=============================================================================
+EMBEDDED CERTIFICATES
+=============================================================================
+
+The game has embedded EA/GOS Certificate Authority certificates at:
+
+Location: 0x0122A264 in EBOOT.elf
+
+Certificate Authorities Found:
+-------------------------------
+1. OTG3 Certificate Authority (2011)
+   Organization: Electronic Arts, Inc.
+   Unit: Online Technology Group  
+   Location: Redwood City, California
+   Memory Address: 0x016FD670
+
+2. GOS 2011 Certificate Authority
+   Organization: Electronic Arts, Inc.
+   Unit: Global Online Studio
+   Email: GOSDirtysockSupport@ea.com
+   Memory Address: 0x016FD85C
+   
+   Signed by: VeriSign, Inc.
+   Chain: VeriSign Trust Network
+   Terms: https://www.verisign.com/rpa (c)05
+
+IMPORTANT: These are PUBLIC certificates (CA roots) used to VALIDATE 
+server certificates. They are NOT private keys or encryption secrets.
+
+
+=============================================================================
+SSL/TLS CIPHER SUITES SUPPORTED
+=============================================================================
+
+The game supports the following cipher suites (from 0x01229964):
+
+1. TLS_RSA_WITH_RC4_128_SHA      (0x01229964)
+   - RSA key exchange
+   - RC4 stream cipher (128-bit)
+   - SHA-1 MAC
+
+2. TLS_RSA_WITH_RC4_128_MD5      (0x01229984)
+   - RSA key exchange  
+   - RC4 stream cipher (128-bit)
+   - MD5 MAC (weak)
+
+3. TLS_RSA_WITH_AES_128_CBC_SHA  (0x012299A4)
+   - RSA key exchange
+   - AES block cipher (128-bit CBC mode)
+   - SHA-1 MAC
+
+4. TLS_RSA_WITH_AES_256_CBC_SHA  (0x012299C4)
+   - RSA key exchange
+   - AES block cipher (256-bit CBC mode)
+   - SHA-1 MAC
+
+NOTES:
+- RC4 and MD5 are now considered weak/deprecated
+- AES-256-CBC-SHA is the strongest cipher supported
+- No forward secrecy (DHE/ECDHE) support
+- No TLS 1.2+ features (AEAD ciphers like GCM)
+
+
+=============================================================================
+CERTIFICATE VALIDATION PROCESS
+=============================================================================
+
+Address: 0x01220944 - findCACertificates()
+Address: 0x0122095C - getCACertificates()
+Address: 0x01220834 - ServerInstanceInfo::mCertificateList
+Address: 0x0122091C - CACertificateResponse::mCertificateList
+
+Certificate Validation Flow:
+1. Game requests CA certificates from EA servers
+2. Server certificate is checked against embedded CA roots (OTG3/GOS 2011)
+3. X509 certificate chain validation
+4. Hostname verification against certificate CN/SAN
+
+Error Handling (from protossl debug strings):
+- "certificate is larger than envelope" - cert size mismatch
+- "x509 cert invalid" - malformed certificate
+- "certificate not issued to this host" - hostname mismatch
+- "certificate untrusted" - not signed by known CA
+- "unsupported signature algorithm" - unknown signing method
+
+
+=============================================================================
+NO PRIVATE KEYS FOUND
+=============================================================================
+
+IMPORTANT: No RSA private keys, pre-shared keys, or other encryption secrets
+were found in the EBOOT. This is EXPECTED and CORRECT for security:
+
+WHY NO PRIVATE KEYS:
+- Client authentication uses username/password, not client certificates
+- Private keys would be a massive security vulnerability if embedded
+- EA servers hold their own private keys (not distributed to clients)
+- Game only needs PUBLIC CA certificates to verify server identity
+
+The embedded certificates are PUBLIC root CAs, freely distributable and
+not secret. They're equivalent to the root certificates in a web browser.
+
+
+=============================================================================
+SSL/TLS PROTOCOL IMPLEMENTATION
+=============================================================================
+
+The game uses a custom SSL/TLS implementation called "protossl":
+
+Memory Addresses:
+- 0x01229EA0: protossl: ALERT handling
+- 0x01229EC8: _SSL3_Pad1 (SSL3 padding constants)
+- 0x01229ED8: _SSL3_Pad2
+- 0x01229EE8: Send sequence number tracking
+- 0x01229F10: MAC algorithm tracking
+- 0x01229F38: Encryption algorithm tracking
+- 0x01229F60: Buffer overrun protection
+
+Error Messages:
+- "unsupported version 0x%02x%02x" - TLS version negotiation failure
+- "received oversized packet" - DoS protection
+- "cannot promote to secure connection" - state machine violation
+
+The implementation appears to be from DemonWare/EA's ProtoSSL library,
+part of their cross-platform networking stack.
+
+
+=============================================================================
+KEY GENERATION AND SESSION KEYS
+=============================================================================
+
+SSL/TLS session keys are generated using standard TLS handshake:
+
+1. Client Hello (supported ciphers, random nonce)
+2. Server Hello (chosen cipher, random nonce, certificate)
+3. Key Exchange (client generates pre-master secret, encrypts with server's RSA public key)
+4. Both sides derive session keys from:
+   - Pre-master secret
+   - Client random
+   - Server random
+   - Using PRF (Pseudo-Random Function)
+
+5. Session keys derived:
+   - Client write MAC key
+   - Server write MAC key  
+   - Client write encryption key
+   - Server write encryption key
+   - Client write IV (for CBC mode)
+   - Server write IV (for CBC mode)
+
+NO KEYS NEEDED FROM EBOOT: All cryptographic key material is generated
+during the TLS handshake using ephemeral (per-session) random data.
+
+
+=============================================================================
+BLAZE PROTOCOL OVER SSL
+=============================================================================
+
+Connection: gosca.ea.com:44125 (HTTPS/TLS)
+
+Blaze packets are sent over the TLS-encrypted connection:
+1. TLS handshake establishes encrypted channel
+2. Blaze protocol packets sent inside TLS tunnel
+3. Additional Blaze-level encryption MAY exist on top of TLS
+
+The Blaze protocol itself is proprietary and not publicly documented.
+
+
+=============================================================================
+FOR PRIVATE SERVER IMPLEMENTATION
+=============================================================================
+
+To create a compatible SSL/TLS server:
+
+REQUIRED:
+1. Valid SSL certificate signed by one of:
+   - OTG3 Certificate Authority, OR
+   - GOS 2011 Certificate Authority, OR  
+   - Patch the game to trust your own CA certificate
+
+2. Support at least one of these cipher suites:
+   - TLS_RSA_WITH_AES_256_CBC_SHA (recommended)
+   - TLS_RSA_WITH_AES_128_CBC_SHA (good)
+   - TLS_RSA_WITH_RC4_128_SHA (deprecated but supported)
+
+3. TLS 1.0 or higher support
+
+CERTIFICATE OPTIONS:
+A. Get certificate signed by VeriSign (expensive, impractical)
+B. Patch embedded CA certificates in EBOOT to trust your CA:
+   - Replace OTG3/GOS 2011 cert at 0x016FD670/0x016FD85C
+   - Or patch certificate validation to always succeed
+C. Use OpenSSL to create self-signed cert matching EA's structure
+D. Disable certificate validation in ps3recomp's cellSsl implementation
+
+
+=============================================================================
+MEMORY ADDRESSES FOR PATCHING
+=============================================================================
+
+If you want to patch certificate validation or replace CA certs:
+
+CA Certificate Data:
+- 0x016FD670: OTG3 Certificate Authority string
+- 0x016FD85C: GOS 2011 Certificate Authority string
+- 0x0122A264: PEM certificate block (-----BEGIN CERTIFICATE-----)
+
+Certificate Validation Functions:
+- 0x01220944: findCACertificates()
+- 0x0122095C: getCACertificates()  
+- 0x0122AC44: "added new certificate authority"
+
+ProtoSSL Validation:
+- Search for "_ServerCert" function in disassembly
+- Look for x509 validation calls
+- Patch return values to always succeed
+
+WARNING: Disabling certificate validation is insecure and should only
+be done for testing on a private network.
+
+
+=============================================================================
+SUMMARY
+=============================================================================
+
+✓ Embedded Certificates: 2 EA CA root certificates (PUBLIC, not secret)
+✓ Supported Ciphers: 4 cipher suites (AES-256-CBC-SHA is best)
+✓ Protocol: TLS 1.0+ with standard RSA key exchange
+✓ Implementation: DemonWare ProtoSSL library
+✗ Private Keys: None found (EXPECTED - generated per-session)
+✗ Pre-shared Keys: None found (uses username/password authentication)
+
+For private server: You need a valid SSL certificate signed by EA's CAs
+(impossible) OR patch the game to trust your certificate authority.
+
+=============================================================================

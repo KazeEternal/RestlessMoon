@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RestlessMoon.Auth/RestlessMoon.Auth.csproj" />
+    <Project Path="src/RestlessMoon.Blaze/RestlessMoon.Blaze.csproj" />
+    <Project Path="src/RestlessMoon.BlazeProtocol/RestlessMoon.BlazeProtocol.csproj" />
+    <Project Path="src/RestlessMoon.Dns/RestlessMoon.Dns.csproj" />
+    <Project Path="src/RestlessMoon.Logging/RestlessMoon.Logging.csproj" />
+    <Project Path="src/RestlessMoon.ProtoSsl/RestlessMoon.ProtoSsl.csproj" />
+    <Project Path="src/RestlessMoon.Server/RestlessMoon.Server.csproj" />
+  </Folder>
+</Solution>

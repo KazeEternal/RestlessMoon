@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<!-- RestlessMoon - Copyright (C) 2026 Kyle A. Peplow (KazeEternal/Cruxics)
+     SPDX-License-Identifier: AGPL-3.0-or-later
+     See LICENSE and NOTICE.md (additional terms under AGPL-3.0 section 7). -->
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>RestlessMoon - Admin</title>
+<link rel="stylesheet" href="/style.css"/>
+</head>
+<body>
+<header>
+  <h1><span class="moon">&#9790;</span> RestlessMoon</h1>
+  <span class="badge" title="Blaze game server"><span id="dot" class="dot off"></span><span id="state">connecting...</span></span>
+  <span class="badge" title="Built-in DNS server"><span id="dnsDot" class="dot off"></span><span id="dnsState">DNS</span></span>
+  <button id="btnStart" class="primary small">Start</button>
+  <button id="btnStop" class="danger small">Stop</button>
+  <div class="kpis">
+    <div class="kpi"><div class="n" id="kConn">0</div><div class="l">connections</div></div>
+    <div class="kpi"><div class="n" id="kGames">0</div><div class="l">games</div></div>
+    <div class="kpi"><div class="n" id="kDns">0</div><div class="l">DNS queries</div></div>
+    <div class="kpi"><div class="n" id="kIp">-</div><div class="l">server IP</div></div>
+  </div>
+  <div class="me"><span id="meName"></span><span class="tag dim" id="meRole"></span><button id="btnLogout" class="small">Sign out</button></div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" data-v="lobbies">Lobbies</div>
+  <div class="tab" data-v="players">Players</div>
+  <div class="tab" data-v="blaze">Blaze log</div>
+  <div class="tab" data-v="dns">DNS log</div>
+  <div class="tab" data-v="setup">PS3 setup</div>
+  <div class="tab" data-v="settings">Settings</div>
+  <div class="tab" data-v="accounts">Accounts</div>
+</div>
+
+<main>
+  <!-- ============ Lobbies ============ -->
+  <section id="lobbies" class="view active">
+    <div class="toolbar"><b>Games</b><span class="muted">Live games on this server. Refreshes every 3 seconds.</span></div>
+    <div id="gameList" class="grid2"></div>
+    <div class="card">
+      <h3>Playgroups (parties)</h3>
+      <div id="pgList"></div>
+    </div>
+  </section>
+
+  <!-- ============ Players ============ -->
+  <section id="players" class="view">
+    <div class="toolbar">
+      <b>Player access:</b> <span id="accessMode" class="tag dim"></span>
+      <span class="muted" id="accessHelp"></span>
+      <span style="margin-left:auto" class="muted">Change the mode under Settings.</span>
+    </div>
+    <div class="card">
+      <h3>Players seen since the server started</h3>
+      <table><thead><tr><th>PSN name</th><th>Status</th><th>PSN user id</th><th>IP</th><th>Game / party</th><th>Last login</th><th></th></tr></thead>
+        <tbody id="playerRows"></tbody></table>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Ban list</h3>
+        <div class="muted">PSN name, <span class="mono">id:&lt;PSN user id&gt;</span> or <span class="mono">ip:&lt;address&gt;</span>.</div>
+        <div id="bannedList" style="margin:8px 0"></div>
+        <form id="banForm" style="display:flex;gap:8px"><input id="banEntry" placeholder="PSN name" style="flex:1"/><button class="danger">Ban</button></form>
+      </div>
+      <div class="card">
+        <h3>Allow list</h3>
+        <div class="muted">Only used when player access is <b>Allow list</b>.</div>
+        <div id="allowedList" style="margin:8px 0"></div>
+        <form id="allowForm" style="display:flex;gap:8px"><input id="allowEntry" placeholder="PSN name" style="flex:1"/><button>Allow</button></form>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Blaze log ============ -->
+  <section id="blaze" class="view">
+    <div class="toolbar">
+      <input id="bFilter" placeholder="filter text (command, component, message...)" style="flex:1;min-width:220px"/>
+      <select id="bPlayer"><option value="">all players</option></select>
+      <label><input type="checkbox" id="bTraffic" checked/> traffic</label>
+      <label><input type="checkbox" id="bLogs" checked/> server log</label>
+      <select id="bLevel"><option value="0">Debug+</option><option value="1" selected>Info+</option><option value="2">Warnings+</option><option value="3">Errors</option></select>
+      <label><input type="checkbox" id="bAuto" checked/> follow</label>
+      <button id="bClear" class="small">Clear</button>
+    </div>
+    <div id="bFeed" class="feed"></div>
+  </section>
+
+  <!-- ============ DNS log ============ -->
+  <section id="dns" class="view">
+    <div class="toolbar">
+      <input id="dFilter" placeholder="filter name or client..." style="flex:1;min-width:220px"/>
+      <select id="dAction"><option value="">all results</option><option>Override</option><option>Relay</option><option>Refused</option><option>RateLimited</option><option>Truncated</option><option>Failed</option></select>
+      <label><input type="checkbox" id="dHideRelay"/> hide relayed</label>
+      <label><input type="checkbox" id="dAuto" checked/> follow</label>
+      <button id="dClear" class="small">Clear</button>
+    </div>
+    <div class="card" style="padding:10px 14px">
+      <span id="dnsSummary" class="muted"></span>
+    </div>
+    <div id="dFeed" class="feed"></div>
+  </section>
+
+  <!-- ============ Setup ============ -->
+  <section id="setup" class="view">
+    <div class="card">
+      <h3>1. Your server</h3>
+      <div class="kv">
+        <div>Server LAN IP</div><div class="mono" id="sIp">-</div>
+        <div>Game (Blaze) TLS ports</div><div class="mono" id="sPorts">-</div>
+        <div>Built-in DNS</div><div id="sDns">-</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>2. Point the PS3 at this server's DNS</h3>
+      <ol class="steps">
+        <li>PS3 &rarr; Settings &rarr; Network Settings &rarr; Internet Connection Settings &rarr; Custom.</li>
+        <li>Keep IP address automatic, but set <b>Primary DNS</b> to <span class="mono" id="sIp2">this server</span> and Secondary DNS to the same address.</li>
+        <li>Finish, run the connection test, then start FUSE and choose online play.</li>
+      </ol>
+      <p class="muted">These names are answered with <span class="mono" id="sAnswer"></span>; everything else is passed on to the normal internet DNS:</p>
+      <div id="sOverrides"></div>
+      <div class="warnbox" style="margin-top:10px">Already run AdGuard Home or Pi-hole? Either point the PS3 at this server, or keep your DNS and add a rewrite for each name above to <span class="mono" id="sIp3"></span>.</div>
+    </div>
+    <div class="card">
+      <h3>3. Capture with Wireshark (optional)</h3>
+      <p>FUSE uses RSA key exchange, so a capture can be decrypted with the server's private key:
+        Wireshark &rarr; Preferences &rarr; Protocols &rarr; TLS &rarr; RSA keys list &rarr; add <span class="mono" id="sKey"></span>.</p>
+    </div>
+  </section>
+
+  <!-- ============ Settings ============ -->
+  <section id="settings" class="view">
+    <div class="card">
+      <h3>Player access</h3>
+      <div class="kv">
+        <div>Who can play</div>
+        <div><select id="setAccess">
+          <option value="Open">Open: anyone who can reach the server</option>
+          <option value="BanList">Open + ban list: anyone except banned players</option>
+          <option value="AllowList">Allow list: only listed players</option>
+        </select></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>DNS server</h3>
+      <div class="kv">
+        <div>Enabled</div><div><input type="checkbox" id="setDnsOn"/></div>
+        <div>Mode</div><div><select id="setDnsMode">
+          <option value="Auto">Auto: Lan on a private network, Public on a public address</option>
+          <option value="Lan">Lan: relays only for LAN/VPN clients, no limits</option>
+          <option value="Public">Public: relays for anyone, with anti-abuse limits</option>
+        </select></div>
+        <div>Port</div><div><input id="setDnsPort" type="number" min="1" max="65535"/></div>
+        <div>Upstream DNS (comma separated)</div><div><input id="setDnsUp" style="width:100%"/></div>
+        <div>Answer overridden names with</div><div><input id="setDnsAnswer" placeholder="(this server's advertised address)"/></div>
+        <div>Overridden names (one per line, <span class="mono">*.ea.com</span> or <span class="mono">name=1.2.3.4</span>)</div><div><textarea id="setDnsOver"></textarea></div>
+        <div>Public mode: queries/second per client</div><div><input id="setDnsRate" type="number" min="1" step="1"/> burst <input id="setDnsBurst" type="number" min="1" step="1"/></div>
+        <div>Public mode: largest UDP answer (bytes)</div><div><input id="setDnsUdp" type="number" min="512" max="4096"/></div>
+      </div>
+    </div>
+    <div class="card" id="adminSettingsCard">
+      <h3>Admin site <span class="muted" style="font-weight:normal">(owners only)</span></h3>
+      <div class="kv">
+        <div>Allow admin access from</div><div><select id="setAllow">
+          <option value="Local">This machine only</option>
+          <option value="Private">This machine, the LAN and VPN addresses</option>
+          <option value="Any">Anywhere (not recommended)</option>
+        </select></div>
+        <div>HTTP port (game + redirect)</div><div><input id="setHttp" type="number"/></div>
+        <div>HTTPS port (admin site)</div><div><input id="setHttps" type="number"/></div>
+        <div>Require HTTPS</div><div><input type="checkbox" id="setReqHttps"/></div>
+        <div>Hide player IP addresses</div><div><input type="checkbox" id="setHideIps"/></div>
+      </div>
+      <h4>HTTPS certificate</h4>
+      <div class="kv">
+        <div>Current</div><div id="certStatus" class="mono">-</div>
+        <div>Source</div><div><select id="setCertMode">
+          <option value="SelfSigned">Self-signed (made by the server; browsers warn once)</option>
+          <option value="File">My own certificate file</option>
+          <option value="LetsEncrypt">Let's Encrypt (needs a domain and port 80 open)</option>
+        </select></div>
+        <div class="cf">Certificate file (.pfx or .pem)</div><div class="cf"><input id="setCertPath" style="width:100%"/></div>
+        <div class="cf">Key file (.pem, if separate)</div><div class="cf"><input id="setCertKey" style="width:100%"/></div>
+        <div class="cf">Password</div><div class="cf"><input id="setCertPass" type="password"/></div>
+        <div class="le">Domain</div><div class="le"><input id="setLeDomain" placeholder="moon.example.com"/></div>
+        <div class="le">Contact e-mail (optional)</div><div class="le"><input id="setLeEmail"/></div>
+        <div class="le">Accept the Let's Encrypt subscriber agreement</div><div class="le"><input type="checkbox" id="setLeTerms"/> <a href="https://letsencrypt.org/repository/" target="_blank" rel="noopener">read it</a></div>
+        <div class="le">Use the staging CA (testing)</div><div class="le"><input type="checkbox" id="setLeStaging"/></div>
+      </div>
+    </div>
+    <div style="margin-top:12px;display:flex;gap:10px;align-items:center">
+      <button id="saveSettings" class="primary">Save settings</button><span id="saveNote" class="muted"></span>
+    </div>
+  </section>
+
+  <!-- ============ Accounts ============ -->
+  <section id="accounts" class="view">
+    <div class="card">
+      <h3>My password</h3>
+      <form id="pwForm" style="display:flex;gap:8px;flex-wrap:wrap">
+        <input id="pwCur" type="password" placeholder="current password" autocomplete="current-password"/>
+        <input id="pwNew" type="password" placeholder="new password (10+)" autocomplete="new-password"/>
+        <button>Change</button>
+      </form>
+    </div>
+    <div class="card" id="adminsCard">
+      <h3>Admin accounts</h3>
+      <p class="muted"><b>Owner</b>: everything. <b>Admin</b>: lobbies, players, bans, DNS and player-access settings. <b>Viewer</b>: read only.</p>
+      <table><thead><tr><th>Username</th><th>Role</th><th>Created</th><th>Last sign-in</th><th></th></tr></thead><tbody id="adminRows"></tbody></table>
+      <h4>Add an admin</h4>
+      <form id="addAdmin" style="display:flex;gap:8px;flex-wrap:wrap">
+        <input id="aaUser" placeholder="username" autocomplete="off"/>
+        <input id="aaPass" type="password" placeholder="password (10+)" autocomplete="new-password"/>
+        <select id="aaRole"><option>Admin</option><option>Viewer</option><option>Owner</option></select>
+        <button class="primary">Add</button>
+      </form>
+    </div>
+  </section>
+</main>
+<footer class="credit">
+  <!-- Attribution required by the additional terms (AGPL-3.0 section 7(b)) in NOTICE.md. Keep it. -->
+  RestlessMoon by Kyle A. Peplow (KazeEternal/Cruxics) &middot; free software under the
+  <a href="https://www.gnu.org/licenses/agpl-3.0.html" rel="noopener" target="_blank">GNU AGPL v3</a>
+  &middot; not affiliated with EA, Insomniac Games or Sony
+</footer>
+<div id="toast" class="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

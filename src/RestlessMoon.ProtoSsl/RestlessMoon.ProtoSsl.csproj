@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RestlessMoon.Logging\RestlessMoon.Logging.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Legacy SSLv3 + RC4 transport. RC4/SSLv3 are intentionally used because the
+         retail Fuse client (EA ProtoSSL) only speaks them. Pinned to a version that
+         still exposes SSLv3 + RC4 cipher suites. -->
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.4.0" />
+  </ItemGroup>
+
+</Project>

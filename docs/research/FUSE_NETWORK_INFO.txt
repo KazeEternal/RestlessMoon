@@ -1,0 +1,137 @@
+=============================================================================
+FUSE (BLUS31040) - Network Configuration Analysis
+=============================================================================
+Extracted from: D:\Tools\PS3 Rom Handling\Fuse [BLUS31040]\PS3_GAME\USRDIR\EBOOT.elf
+Date: 2026-07-12 16:40:08
+
+=============================================================================
+EA SERVERS & DOMAINS
+=============================================================================
+
+Primary EA Redirector Services:
+--------------------------------
+gosredirector.ea.com              - Main EA redirector service
+gosredirector.online.ea.com       - Online environment
+gosredirector.scert.ea.com        - Certification environment  
+gosredirector.stest.ea.com        - Test environment
+gosca.ea.com                      - EA certificate authority
+peach.online.ea.com              - EA online service
+demangler.ea.com                 - Debug/crash reporting service
+
+Primary Connection Endpoint:
+----------------------------
+https://gosca.ea.com:44125/redirector
+
+This is likely the initial connection point for EA's Blaze/FESL authentication.
+
+
+=============================================================================
+INSOMNIAC GAMES SERVERS
+=============================================================================
+
+Game Servers:
+-------------
+mpserver03.insomniacgames.com    - Multiplayer server 03
+mpserver09.insomniacgames.com    - Multiplayer server 09
+overstrike.insomniacgame.net     - Achievement/stats server (note: typo in domain)
+overstrike.insomniacgames.net    - Public content server
+
+Data Services:
+--------------
+data.insomniacgames.com          - Player data/stats backend
+https://data.insomniacgames.com/index.php - Main API endpoint
+
+Public URLs:
+------------
+http://www.fusegame.com/
+http://www.insomniacgames.com/overstrike-public-notify-game-feed/
+
+
+=============================================================================
+NETWORK PORTS REFERENCED
+=============================================================================
+
+:1024  - Likely QoS/NAT detection
+:1900  - UPnP discovery (standard)
+:1908  - Custom game port
+:2013  - Game traffic
+:2515-2517 - Range for game services
+:2534, :2539 - Additional game ports
+:2573, :2591, :2599 - More service ports
+:2867, :2906, :2914 - Backend services
+:3066, :3067 - Custom ports
+:3251, :3252 - Additional services
+:44125 - EA Blaze/FESL SSL connection (HTTPS)
+
+
+=============================================================================
+BLAZE/FESL SYSTEM REFERENCES
+=============================================================================
+
+The game uses EA's Blaze networking system (successor to FESL):
+- LOBBY_CONNECTING_TO_BLAZE
+- LOBBY_BLAZE_CANT_MATCHMAKE
+- -blaze (command line parameter)
+- -blaze_screen_diagnostics_level
+- -blaze_logging
+- -blaze_email
+- -blaze_password
+- -blaze_gpvs (game platform versioning system?)
+
+
+=============================================================================
+QOS & NETWORK DETECTION ENDPOINTS
+=============================================================================
+
+http://%s:%u/qos/firetype?vers=%d   - NAT type detection
+http://%s:%u/qos/firewall?vers=%d   - Firewall detection
+http://%s:%u/qos/qos?vers=%d        - Quality of Service metrics
+http://%s:%d/getPeerAddress?myIP=%s&myPort=%d&version=1.0 - P2P address exchange
+
+
+=============================================================================
+PROTOCOL NOTES
+=============================================================================
+
+1. EA Authentication Flow:
+   - Game connects to gosredirector.ea.com to get server list
+   - Redirects to specific Blaze server
+   - Uses SSL/TLS on port 44125 for secure authentication
+   - Supports email/password authentication via -blaze_email/-blaze_password
+
+2. Certificate Validation:
+   - Uses gosca.ea.com for certificate authority
+   - Likely validates against VeriSign (https://www.verisign.com/rpa)
+
+3. Multiplayer Architecture:
+   - Uses EA's Blaze matchmaking system
+   - P2P with server-assisted matchmaking
+   - QoS detection for optimal peer selection
+
+4. Debug/Test Modes:
+   - Support for certification (scert) and test (stest) environments
+   - Blaze logging can be enabled via command line
+   - Screen diagnostics available
+
+
+=============================================================================
+XBOX LIVE INTEGRATION
+=============================================================================
+
+http://services.part.xboxlive.com/users/me/id
+https://services.part.xboxlive.com/users/me/id
+
+(Cross-platform authentication endpoints - may not be used on PS3)
+
+
+=============================================================================
+DEVELOPMENT/DEBUG URLS
+=============================================================================
+
+http://10.0.2.242/hack/GET/one
+http://google.com/hack/GET/one
+https://google.com/hack/GET/one
+https://mpserver03.insomniacgames.com/hack/GET/one
+
+These appear to be test/debug endpoints used during development.
+
