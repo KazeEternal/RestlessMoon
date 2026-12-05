@@ -41,7 +41,9 @@ an internet VPS.
 | Web admin site: lobbies, players, bans, live logs | ✅ works |
 | Matchmaking with strangers (public games, quick match) | ⏳ not implemented yet; play with friends through parties and invites |
 | Leaderboards and stat screens | ⏳ requests captured, not implemented (planned as an admin opt-in) |
-| Xbox 360 version | ❓ not investigated yet |
+| Xbox 360 version, on a real console | ❓ not investigated yet |
+| Xbox 360 version, on the Xenia emulator | ❓ not investigated yet |
+| Recompiled (static recompilation) ports of Fuse | ❓ not investigated yet |
 
 Gameplay traffic goes **directly between the consoles** (peer-to-peer). The server only handles login,
 parties and game management, so a small VPS or a Raspberry Pi is plenty.
@@ -95,6 +97,10 @@ parties and game management, so a small VPS or a Raspberry Pi is plenty.
 **Exploring:**
 - [ ] **Xbox 360 version:** how it reaches Blaze, and whether it can be redirected (it may need a modded
   console).
+- [ ] **Xenia** (Xbox 360 emulator): whether the 360 version can reach RestlessMoon from Xenia's
+  networking.
+- [ ] **Recompiled ports** (static recompilation of Fuse): what their online code expects from the
+  server.
 - [ ] Other regions and versions of Fuse.
 
 ---
@@ -210,6 +216,7 @@ Help is welcome, especially in these areas:
 - **Testing:** other regions or versions of Fuse, more players, and play over the internet between different
   homes.
 - **Xbox 360:** how the 360 version reaches Blaze, and whether it can be redirected.
+- **Xenia and recompiled ports:** how their networking reaches Blaze, and what they need from the server.
 
 Please don't submit game files, EA or Sony keys, or decompiled game code.
 
