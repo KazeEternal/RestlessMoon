@@ -522,6 +522,30 @@ internal sealed class SslV3Stream : Stream
         }
     }
 
+    // The base Stream's async Read and Write share one semaphore (BeginRead/BeginWrite). With
+    // only sync Read/Write overridden, a write from another thread (a push to this client)
+    // waited for the session loop's pending ReadAsync, i.e. until the client next sent
+    // something: pushes arrived up to one ping (15 s) late. Seen 2026-12-08: a matchmaking
+    // NotifyGameSetup reached the joiner 6 s late and the host's NotifyPlayerJoining 12 s
+    // late. Writing synchronously here keeps writes independent of the pending read;
+    // WriteRecord has its own lock.
+    public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Write(buffer, offset, count);
+        return Task.CompletedTask;
+    }
+
+    public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        byte[] copy = buffer.ToArray();
+        Write(copy, 0, copy.Length);
+        return ValueTask.CompletedTask;
+    }
+
+    public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
     public override void Flush() { }
     public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
     public override void SetLength(long value) => throw new NotSupportedException();
