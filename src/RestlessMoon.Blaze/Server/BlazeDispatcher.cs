@@ -192,6 +192,7 @@ public sealed partial class BlazeDispatcher
                 conn.ExternalBlob = ticket?.ToSceNpId() ?? Array.Empty<byte>();
                 RegisterConnection(conn);
                 RememberUser(conn);
+                SessionKeys[sessionKey] = blazeId;
 
                 // ConsoleLoginResponse, verified field-by-field against Fuse's
                 // EBOOT.elf TDF member tables (not guessed): the struct is
@@ -272,6 +273,8 @@ public sealed partial class BlazeDispatcher
     {
         switch (req.Command)
         {
+            case UserSessionsCommands.ResumeSession:
+                return HandleResumeSession(conn, req);
             case UserSessionsCommands.UpdateNetworkInfo:
             {
                 // The client reports its EXTERNAL address (EXIP) as 0.0.0.0:0 because

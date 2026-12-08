@@ -79,6 +79,7 @@ public static class UserSessionsCommands
     public const ushort UserUpdated                   = 0x0005; // notify
     public const ushort UserAuthenticated             = 0x0008; // notify
     public const ushort UpdateNetworkInfo             = 0x0014; // client request
+    public const ushort ResumeSession                 = 0x0023; // client request: ResumeSessionRequest { SKEY }
 }
 
 public static class AuthCommands

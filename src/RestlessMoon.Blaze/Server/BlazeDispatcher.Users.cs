@@ -57,6 +57,39 @@ public sealed partial class BlazeDispatcher
 
     private static readonly ConcurrentDictionary<long, KnownUser> KnownUsers = new();
 
+    /// <summary>Login session key -> BlazeId, for resumeSession. In memory only, so keys from
+    /// before a server restart are unknown.</summary>
+    private static readonly ConcurrentDictionary<string, long> SessionKeys = new();
+
+    /// <summary>Error for a session key we don't know. USER_ERR_RESUMABLE_SESSION_NOT_FOUND's
+    /// number isn't confirmed from the EBOOT; any error makes the client log in again.</summary>
+    public static ushort ResumeSessionNotFoundError { get; set; } = 0x0001;
+
+    // UserSessions resumeSession (0x23): ResumeSessionRequest { SKEY }. A client whose Blaze
+    // connection dropped reconnects with this instead of logging in again. Known key: the
+    // connection takes back that user's identity. Unknown key (the server restarted): answer
+    // with an error so the client does a full login. Answering success instead (as before
+    // 2026-12-08) left the connection with no identity, and it was given a BlazeId that
+    // another player then also got.
+    private BlazePacket HandleResumeSession(BlazeConnection conn, BlazePacket req)
+    {
+        var skey = TdfCodec.ReadRawFields(req.Payload).FirstOrDefault(x => x.Tag == "SKEY")?.AsString() ?? "";
+        if (SessionKeys.TryGetValue(skey, out var id) && KnownUsers.TryGetValue(id, out var u))
+        {
+            conn.BlazeId = id;
+            conn.PersonaName = u.Name;
+            conn.ExternalId = u.ExternalId;
+            conn.ExternalBlob = u.ExternalBlob;
+            RegisterConnection(conn);
+            RememberUser(conn);
+            Logger.Info("[UserSessions] resumeSession -> BlazeId {0} '{1}' resumed", id, u.Name);
+            return req.MakeResponse(Array.Empty<byte>());
+        }
+        Logger.Info("[UserSessions] resumeSession with an unknown session key (server restarted?) -> error 0x{0:X4}; the client should log in again",
+            ResumeSessionNotFoundError);
+        return req.MakeResponse(Array.Empty<byte>(), error: ResumeSessionNotFoundError);
+    }
+
     private static KnownUser RememberUser(BlazeConnection conn)
     {
         var u = KnownUsers.GetOrAdd(conn.BlazeId, id => new KnownUser { BlazeId = id });

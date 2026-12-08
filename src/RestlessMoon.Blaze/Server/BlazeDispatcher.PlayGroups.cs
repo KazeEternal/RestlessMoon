@@ -99,7 +99,12 @@ public sealed partial class BlazeDispatcher
     {
         if (conn.BlazeId != 0) return conn.BlazeId;
         string email = $"ps3user_{conn.RemoteEndPoint.Address}@restlessmoon.local";
-        long id = (long)(_auth.GetUserByEmail(email)?.BlazeId ?? 1000UL);
+        // Not logged in on this connection (shouldn't happen now that resumeSession is
+        // answered). Give it its own account rather than a BlazeId someone else may hold.
+        var user = _auth.GetUserByEmail(email) ?? _auth.Authenticate(email, "x", "PS3").User;
+        long id = (long)(user?.BlazeId ?? 0);
+        Logger.Warning("[Session] {0} sent {1} without logging in; using BlazeId {2} ({3})",
+            conn.ConnectionId, "a request", id, email);
         conn.BlazeId = id;
         if (string.IsNullOrEmpty(conn.PersonaName)) conn.PersonaName = $"RM_{id}";
         RegisterConnection(conn);
