@@ -62,3 +62,21 @@ it is consistent with the code and with the logs, but was not traced end to end.
   the client IP as a fallback when the ticket can't be parsed.
 - The **playgroup UUID** and **game UUID** are now real GUIDs. I left XNNC and XSES empty, because they
   are not in the PS3 invite path.
+
+## The Blaze friends list (AssociationLists) can't make friends joinable
+
+Checked in the EBOOT on 2026-12-08. The question was whether crewmates could be added to the in-game friends list,
+so that a PS3 player could join an RPCS3 friend directly.
+
+- **Fuse's friends menu reads PSN only.** It uses the PS3 friend API (`friendapiprivps3`, `g_FriendList`, "friends menu of
+  the XMB"). Presence, "join" and invites all go through PSN/NP.
+- **Fuse only copies that list to Blaze.**
+  - `AssocList::OnBlazeLogin` (0x590f94) calls getLists for `LIST_TYPE_FRIEND` (type 1).
+  - fn 0x591124 then uploads the PSN friends with `setUsersToList`. This is the updateListMembers TYPE 1 traffic, with
+    up to 33 members seen.
+- **The Blaze copy is only read for leaderboards.** fn 0x5a90e4 hands it to the stats/leaderboard calls (friends view,
+  centred view, range view). A debug dump (0x5998e4) prints it next to the PSN list.
+
+So adding crewmates to the Blaze friends list would not let anyone join through the menu. At most, crewmates would
+appear in a "friends" leaderboard once leaderboards exist. Crews work through quick match and the admin "place
+player" action instead.
