@@ -39,10 +39,11 @@ an internet VPS.
 | An old host rejoining the game it left | ✅ works |
 | Built-in DNS server (no hosts file or Pi-hole needed) | ✅ works |
 | Web admin site: lobbies, players, bans, live logs | ✅ works |
-| Matchmaking with strangers (public games, quick match) | ⏳ not implemented yet; play with friends through parties and invites |
+| AI assistants through MCP (off by default; [docs/mcp.md](docs/mcp.md)) | ✅ works |
+| Quick match (matchmaking with strangers) | ✅ works: players searching at the same time are put in one game, a waiting player joins a new game that fits |
 | Leaderboards and stat screens | ⏳ requests captured, not implemented (planned as an admin opt-in) |
 | PS3 version on the RPCS3 emulator | ✅ connects and signs in, with RPCN and a one-line game patch ([docs/rpcs3.md](docs/rpcs3.md)) |
-| RPCS3 and real PS3s in the same game | ⏳ needs matchmaking (friends lists and invites don't cross between RPCN and PSN) |
+| RPCS3 and real PS3s in the same game | ✅ works through quick match (friends lists and invites don't cross between RPCN and PSN) |
 | Xbox 360 version, on a real console | ❓ not investigated yet |
 | Xbox 360 version, on the Xenia emulator | ❓ not investigated yet |
 | Recompiled (static recompilation) ports of Fuse | ❓ not investigated yet |
@@ -85,10 +86,12 @@ parties and game management, so a small VPS or a Raspberry Pi is plenty.
 - [x] Secure web admin site (accounts, lobbies, players, bans, live logs)
 - [x] Deploy kits for a Linux VPS, Raspberry Pi and Windows
 - [x] RPCS3 support through RPCN, with a game patch for Fuse's PSN age check ([docs/rpcs3.md](docs/rpcs3.md))
+- [x] Quick match, including RPCS3 and PS3 players in one game
+- [x] MCP endpoint for AI assistants ([docs/mcp.md](docs/mcp.md))
 
 **Next:**
-- [ ] **Matchmaking with strangers** (public games and quick match): capture what Fuse asks for, then place
-  the player in an open public game that fits, or answer "no match" so the game offers to host.
+- [ ] **Crews:** saved groups of PSN and RPCN players that quick match keeps together, managed on the admin
+  site, with an admin "place this player in that lobby" action.
 - [ ] **Leaderboards and stat screens**, as an admin opt-in: keep per-player totals from match reports, and
   answer `FusePointsLB`.
 - [ ] **Move to .NET 10** (.NET 8 is out of support; it already runs on 10 through roll-forward).
@@ -158,6 +161,7 @@ The admin site is served over HTTPS and needs a login. It has these tabs:
   - DNS mode (`Lan`/`Public`), upstreams and overrides.
   - Certificate: self-signed, your own, or Let's Encrypt.
 - **Accounts:** owner, admin and viewer roles.
+- **AI assistants (MCP):** off by default. An owner can let an assistant such as Claude Code read the server's state and log, and with an admin token act on it. See [docs/mcp.md](docs/mcp.md).
 
 Logins use PBKDF2 password hashes. The site has login lockout, CSRF protection and an address allow-list.
 
@@ -203,6 +207,7 @@ These docs come from tracing real console traffic and the game's network code:
 - [docs/deploy.md](docs/deploy.md): installing on Linux, Raspberry Pi and Windows.
 - [docs/rpcs3.md](docs/rpcs3.md): playing on the RPCS3 emulator (RPCN setup and the game patch).
 - [docs/admin_site_and_dns.md](docs/admin_site_and_dns.md): the admin site, security model and DNS modes.
+- [docs/mcp.md](docs/mcp.md): connecting an AI assistant through MCP (tokens, tools, security).
 - [docs/gamemanager_schema.md](docs/gamemanager_schema.md): GameManager messages as Fuse uses them.
 - [docs/playgroups_schema.md](docs/playgroups_schema.md): parties (PlayGroups).
 - [docs/host_disconnect.md](docs/host_disconnect.md): host migration, with the hardware test results.
