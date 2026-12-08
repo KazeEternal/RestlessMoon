@@ -60,6 +60,20 @@ public sealed partial class BlazeDispatcher
         ["playerPrefRule"] = "player_pref",
     };
 
+    /// <summary>True when two players (persona names) are in the same crew. Set by the host app.
+    /// Crewmates are matched first, and a crewmate's game is joinable even when it is a
+    /// "Friends Can Join" lobby (player_pref is not checked).</summary>
+    public static Func<string, string, bool>? SameCrew { get; set; }
+
+    /// <summary>Admin option: quick match ignores playerPrefRule, so it also fills "Friends Can
+    /// Join" lobbies with strangers.</summary>
+    public static Func<bool> FillFriendsLobbies { get; set; } = () => false;
+
+    /// <summary>Admin "place this player in that game": used by the player's next quick match.</summary>
+    private sealed record MmPlacement(ulong GameId, DateTimeOffset Until, string Admin);
+    private static readonly ConcurrentDictionary<long, MmPlacement> MmPlacements = new();
+    private static readonly TimeSpan PlacementLife = TimeSpan.FromMinutes(15);
+
     /// <summary>Longest a search may wait for a game, whatever DUR the client asks for.</summary>
     public static TimeSpan MatchmakingMaxWait { get; set; } = TimeSpan.FromSeconds(30);
     /// <summary>How long after a matchable game is made before waiting searchers are put in it,
@@ -83,6 +97,43 @@ public sealed partial class BlazeDispatcher
     private static readonly ConcurrentDictionary<ulong, MmSession> MmSessions = new();
     private static long _nextMmSessionId;
     private static readonly object MmLock = new();
+
+    /// <summary>Admin: put a player in a game. If they are searching now they join at once;
+    /// otherwise their next quick match (within 15 minutes) goes there. Returns what happened.</summary>
+    public string AdminPlacePlayer(long blazeId, ulong gid, string admin)
+    {
+        GmGame? g;
+        lock (GmLock) Games.TryGetValue(gid, out g);
+        if (g == null) return $"No game {gid}.";
+        var name = NameOf(blazeId);
+        lock (GmLock)
+        {
+            if (g.Players.Any(p => p.BlazeId == blazeId)) return $"{name} is already in game {gid}.";
+            if (g.Players.Count >= g.Pmax) return $"Game {gid} is full.";
+            if (g.State is GameStateMigrating or 4 or 6) return $"Game {gid} is changing host or ending; try again in a moment.";
+        }
+        var s = MmSessions.Values.FirstOrDefault(x => x.BlazeId == blazeId);
+        if (s != null)
+        {
+            bool ok; lock (GmLock) ok = GmCanPlace(g, s);
+            if (!ok) return $"{name} can't join game {gid} (full, a different game version, ending, or already in it).";
+            if (MmEnd(s))
+            {
+                Logger.Warning("[Admin] {0} placed {1} ({2}) in game {3} (they were searching)", admin, name, blazeId, gid);
+                MmJoin(s, g, outbox: null);
+                return $"{name} was searching and has been put in game {gid}.";
+            }
+        }
+        MmPlacements[blazeId] = new MmPlacement(gid, DateTimeOffset.Now + PlacementLife, admin);
+        Logger.Warning("[Admin] {0} placed {1} ({2}) in game {3}: their next quick match goes there", admin, name, blazeId, gid);
+        return $"{name}'s next quick match (within {PlacementLife.TotalMinutes:0} minutes) will put them in game {gid}. Ask them to pick Quick Match.";
+    }
+
+    public static bool AdminCancelPlacement(long blazeId) => MmPlacements.TryRemove(blazeId, out _);
+
+    public static IReadOnlyList<(long BlazeId, string Name, ulong GameId, DateTimeOffset Until, string Admin)> AdminPlacements()
+        => MmPlacements.Where(p => p.Value.Until > DateTimeOffset.Now)
+            .Select(p => (p.Key, NameOf(p.Key), p.Value.GameId, p.Value.Until, p.Value.Admin)).ToList();
 
     /// <summary>Searches waiting for a game, for the admin site.</summary>
     public static IReadOnlyList<(ulong Id, long BlazeId, string Name, DateTimeOffset Started, string Rules)> AdminMatchmaking()
@@ -109,6 +160,20 @@ public sealed partial class BlazeDispatcher
         // A search replaces any earlier one by the same player.
         foreach (var old in MmSessions.Values.Where(x => x.BlazeId == me).ToList()) MmEnd(old);
 
+        // An admin placed this player: their search goes to that game, whatever the rules say.
+        if (MmPlacements.TryRemove(me, out var pl) && pl.Until > DateTimeOffset.Now)
+        {
+            GmGame? pg = null;
+            lock (GmLock) if (Games.TryGetValue(pl.GameId, out var cand) && GmCanPlace(cand, s)) pg = cand;
+            if (pg != null)
+            {
+                Logger.Info("[Matchmaking] {0} ({1}) MSID {2}: placed in game {3} by {4}", conn.PersonaName, me, s.Id, pg.Id, pl.Admin);
+                MmJoin(s, pg, outbox);
+                return resp;
+            }
+            Logger.Info("[Matchmaking] {0}: game {1} (placed by {2}) is gone or full; searching normally", conn.PersonaName, pl.GameId, pl.Admin);
+        }
+
         GmGame? target = GmFindMatchableGame(s);
         if (target != null)
         {
@@ -119,7 +184,8 @@ public sealed partial class BlazeDispatcher
         MmSession? makeHost;
         lock (MmLock)
         {
-            makeHost = MmSessions.Values.Where(x => x.Gver == s.Gver).OrderBy(x => x.Started).FirstOrDefault();
+            makeHost = MmSessions.Values.Where(x => x.Gver == s.Gver)
+                .OrderByDescending(x => Crewmates(x.Conn.PersonaName, s.Conn.PersonaName)).ThenBy(x => x.Started).FirstOrDefault();
             MmSessions[s.Id] = s;
         }
         Logger.Info("[Matchmaking] {0} ({1}) started quick match MSID {2}: no open game, waiting up to {3}s; rules: {4}",
@@ -195,7 +261,10 @@ public sealed partial class BlazeDispatcher
         _ = Task.Run(async () =>
         {
             await Task.Delay(MatchmakingJoinDelay);
-            foreach (var s in MmSessions.Values.Where(x => x.Gver == g.Vstr).OrderBy(x => x.Started).ToList())
+            List<MmSession> waiting;
+            lock (GmLock) waiting = MmSessions.Values.Where(x => x.Gver == g.Vstr)
+                .OrderByDescending(x => HasCrewmate(g, x)).ThenBy(x => x.Started).ToList();
+            foreach (var s in waiting)
             {
                 bool fits;
                 lock (GmLock) fits = Games.ContainsKey(g.Id) && GmIsMatchable(g, s);
@@ -213,16 +282,28 @@ public sealed partial class BlazeDispatcher
     {
         lock (GmLock)
             return Games.Values.Where(g => GmIsMatchable(g, s))
-                .OrderByDescending(g => g.Players.Count).ThenBy(g => g.Id).FirstOrDefault();
+                .OrderByDescending(g => HasCrewmate(g, s)).ThenByDescending(g => g.Players.Count).ThenBy(g => g.Id).FirstOrDefault();
     }
+
+    private static bool Crewmates(string a, string b)
+        => SameCrew != null && !string.Equals(a, b, StringComparison.OrdinalIgnoreCase) && SameCrew(a, b);
+
+    /// <summary>Is one of this searcher's crewmates in the game? Call under GmLock.</summary>
+    private static bool HasCrewmate(GmGame g, MmSession s) => g.Players.Any(p => Crewmates(s.Conn.PersonaName, p.Name));
+
+    /// <summary>Could the player join at all: same game version, a free slot, not already in it,
+    /// not migrating or ending. Call under GmLock.</summary>
+    private static bool GmCanPlace(GmGame g, MmSession s)
+        => g.Vstr == s.Gver && g.Players.Count < g.Pmax && !g.Players.Any(p => p.BlazeId == s.BlazeId)
+           && g.State is not (GameStateMigrating or 4 /* POST_GAME */ or 6 /* DESTRUCTING */);
 
     private static bool GmIsMatchable(GmGame g, MmSession s)
     {
-        if (g.Vstr != s.Gver || g.Players.Count >= g.Pmax || g.Players.Any(p => p.BlazeId == s.BlazeId)
-            || g.State is GameStateMigrating or 4 /* POST_GAME */ or 6 /* DESTRUCTING */)
-            return false;
+        if (!GmCanPlace(g, s)) return false;
+        bool skipPref = FillFriendsLobbies() || HasCrewmate(g, s);
         foreach (var (rule, attr) in MmRuleAttributes)
         {
+            if (skipPref && rule == "playerPrefRule") continue;
             if (!s.RuleValues.TryGetValue(rule, out var allowed) || allowed.Count == 0) continue;
             var val = GmAttr(g, attr);
             if (val != null && !allowed.Contains(val)) return false;

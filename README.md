@@ -87,11 +87,12 @@ parties and game management, so a small VPS or a Raspberry Pi is plenty.
 - [x] Deploy kits for a Linux VPS, Raspberry Pi and Windows
 - [x] RPCS3 support through RPCN, with a game patch for Fuse's PSN age check ([docs/rpcs3.md](docs/rpcs3.md))
 - [x] Quick match, including RPCS3 and PS3 players in one game
+- [x] Crews and admin "place player" (admin site and MCP)
 - [x] MCP endpoint for AI assistants ([docs/mcp.md](docs/mcp.md))
 
 **Next:**
-- [ ] **Crews:** saved groups of PSN and RPCN players that quick match keeps together, managed on the admin
-  site, with an admin "place this player in that lobby" action.
+- [ ] **Crews on hardware:** test crews and "place player" with three consoles. Then check whether the in-game friends
+  list can show crewmates (so a PS3 can join an RPCS3 friend directly).
 - [ ] **Leaderboards and stat screens**, as an admin opt-in: keep per-player totals from match reports, and
   answer `FusePointsLB`.
 - [ ] **Move to .NET 10** (.NET 8 is out of support; it already runs on 10 through roll-forward).
@@ -153,7 +154,10 @@ Details of the admin site and the DNS server are in [docs/admin_site_and_dns.md]
 
 The admin site is served over HTTPS and needs a login. It has these tabs:
 
-- **Lobbies:** live games, players, host and state. You can remove a player or close a game.
+- **Lobbies:**
+  - Live games, players, host and state. You can remove a player, close a game, or place a player in a game.
+  - Quick-match searches that are waiting.
+  - **Crews:** groups of PSN and RPCN players that quick match keeps together, even in "Friends Can Join" lobbies.
 - **Players:** everyone seen since start, with PSN name, IP and current game. You can disconnect, ban or allow.
 - **Blaze log and DNS log:** live, filterable traffic. Click a message to see it decoded.
 - **Settings:**

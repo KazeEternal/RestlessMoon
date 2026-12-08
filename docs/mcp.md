@@ -14,7 +14,7 @@ assistant reads the log itself, instead of you copying it out.
 2. Tick **Enable the MCP endpoint**, pick who may connect, and press **Save**.
 3. Under **Make a token**, give the token a name (for example `claude-desktop`) and pick its access:
    - **Read-only:** the assistant can see players, games, quick-match searches and the log.
-   - **Admin:** it can also close games, remove players from games and disconnect players.
+   - **Admin:** it can also place players in games, manage crews, close games, remove players from games and disconnect players.
 4. Copy the token right away. The server stores only a hash of it, so it can't show the token again.
    If you lose it, revoke it and make a new one.
 
@@ -50,8 +50,11 @@ project, put it under the top-level `mcpServers`:
 | `server_status` | any | Whether the game server and DNS are running, uptime, counts, addresses and ports. |
 | `list_players` | any | Players seen since start: Blaze id, PSN/RPCN name, online state, current game and party. |
 | `list_games` | any | Every game (state, host, settings, players and slots) and every party. |
-| `list_matchmaking` | any | Quick-match searches that are waiting, with the rules the game sent. |
+| `list_matchmaking` | any | Quick-match searches that are waiting (with the rules the game sent), and admin placements waiting for a player's next quick match. |
+| `list_crews` | any | Crews: saved groups of players that quick match keeps together. |
 | `read_log` | any | Recent log lines, and Blaze traffic if asked, filtered by text and level. Each entry has a sequence number; call again with `after_seq` to follow a test live. |
+| `place_player` | admin | Puts a player in a game: at once if they are searching, otherwise on their next quick match (within 15 minutes). |
+| `save_crew` / `delete_crew` | admin | Creates, changes or deletes a crew. |
 | `close_game` | admin | Ends a game for everyone in it. |
 | `remove_player_from_game` | admin | Takes one player out of a game. |
 | `disconnect_player` | admin | Drops a player's connection. They can sign in again. |

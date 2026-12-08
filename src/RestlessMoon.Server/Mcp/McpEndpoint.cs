@@ -35,23 +35,23 @@ public static class McpEndpoint
 
     private sealed class ToolError(string message) : Exception(message);
 
-    private sealed record Ctx(McpToken Token, ServerRuntime Rt, SettingsStore Settings);
+    private sealed record Ctx(McpToken Token, ServerRuntime Rt, SettingsStore Settings, CrewStore Crews);
 
     private sealed record Tool(string Name, string Title, string Description, JsonObject Schema, bool Admin,
         bool Destructive, Func<JsonObject, Ctx, object> Run);
 
-    public static void UseMcp(this WebApplication app, SettingsStore settings, McpTokens tokens, ServerRuntime rt)
+    public static void UseMcp(this WebApplication app, SettingsStore settings, McpTokens tokens, ServerRuntime rt, CrewStore crews)
     {
         McpLog.HideIps = () => settings.Current.Admin.HidePlayerIps;
         McpLog.Wire();
         app.Use(async (ctx, next) =>
         {
             if (!ctx.Request.Path.Equals("/mcp", StringComparison.OrdinalIgnoreCase)) { await next(); return; }
-            await Handle(ctx, settings, tokens, rt);
+            await Handle(ctx, settings, tokens, rt, crews);
         });
     }
 
-    private static async Task Handle(HttpContext ctx, SettingsStore settings, McpTokens tokens, ServerRuntime rt)
+    private static async Task Handle(HttpContext ctx, SettingsStore settings, McpTokens tokens, ServerRuntime rt, CrewStore crews)
     {
         var cfg = settings.Current.Admin.Mcp;
         var ip = ctx.Connection.RemoteIpAddress;
@@ -106,7 +106,7 @@ public static class McpEndpoint
             return;
         }
 
-        var c = new Ctx(token, rt, settings);
+        var c = new Ctx(token, rt, settings, crews);
         if (body is JsonArray batch)
         {
             var outs = new JsonArray();
@@ -226,7 +226,7 @@ public static class McpEndpoint
         "filter it with 'contains' (a player name, game id or component such as GameManager), and to follow a test live call it " +
         "again with after_seq set to the latest_seq it returned. " +
         (scope == McpScope.Admin
-            ? "This token may also act (close_game, remove_player_from_game, disconnect_player); players feel these at once, so confirm with the person first. Actions are logged under the token's name."
+            ? "This token may also act (place_player, save_crew, delete_crew, close_game, remove_player_from_game, disconnect_player); players feel these at once, so confirm with the person first. Actions are logged under the token's name."
             : "This token is read-only.");
 
     // ------------------------------------------------------------------ tools
@@ -287,10 +287,21 @@ public static class McpEndpoint
             Schema(), false, false, (a, c) => new { games = BlazeDispatcher.AdminGames(), playgroups = BlazeDispatcher.AdminPlaygroups() }),
 
         new("list_matchmaking", "List quick-match searches",
-            "Quick-match searches waiting for a game: search id, player, start time and the rules the client sent.",
-            Schema(), false, false, (a, c) => BlazeDispatcher.AdminMatchmaking()
-                .Select(s => new { s.Id, s.BlazeId, player = s.Name, s.Started, waitedSeconds = (int)(DateTimeOffset.Now - s.Started).TotalSeconds, rules = s.Rules })
-                .ToList()),
+            "Quick-match searches waiting for a game (search id, player, start time, the rules the client sent), " +
+            "admin placements waiting for a player's next quick match, and whether quick match fills Friends Can Join lobbies.",
+            Schema(), false, false, (a, c) => new
+            {
+                searches = BlazeDispatcher.AdminMatchmaking()
+                    .Select(s => new { s.Id, s.BlazeId, player = s.Name, s.Started, waitedSeconds = (int)(DateTimeOffset.Now - s.Started).TotalSeconds, rules = s.Rules }).ToList(),
+                placements = BlazeDispatcher.AdminPlacements()
+                    .Select(p => new { p.BlazeId, player = p.Name, p.GameId, expires = p.Until, placedBy = p.Admin }).ToList(),
+                fillFriendsLobbies = c.Settings.Current.Matchmaking.FillFriendsLobbies
+            }),
+
+        new("list_crews", "List crews",
+            "Crews: saved groups of players (PSN and RPCN names) that quick match keeps together. A crew member's quick " +
+            "match goes to a game a crewmate is in, even a Friends Can Join lobby.",
+            Schema(), false, false, (a, c) => c.Crews.List()),
 
         new("read_log", "Read the server log",
             "Recent server log lines (and optionally Blaze traffic), oldest first, each with a sequence number. Without after_seq " +
@@ -326,6 +337,50 @@ public static class McpEndpoint
             {
                 var gid = (ulong)Need(a, "game_id"); var pid = Need(a, "blaze_id");
                 if (!Dispatcher(c).AdminRemoveFromGame(gid, pid, Who(c))) throw new ToolError($"Player {pid} is not in game {gid}.");
+                return new { ok = true };
+            }),
+
+        new("place_player", "Place a player in a game",
+            "Puts a player in a game. If they are in a quick-match search now, they join at once; otherwise their next " +
+            "quick match (within 15 minutes) goes to that game, so ask them to pick Quick Match. Ignores lobby privacy. Admin tokens only.",
+            Schema(("blaze_id", "integer", "The player's Blaze id from list_players.", true),
+                   ("game_id", "integer", "The game id from list_games.", true)), true, false, (a, c) =>
+            {
+                var pid = Need(a, "blaze_id"); var gid = (ulong)Need(a, "game_id");
+                var note = Dispatcher(c).AdminPlacePlayer(pid, gid, Who(c));
+                if (!note.Contains(" has been put in ") && !note.Contains("next quick match")) throw new ToolError(note);
+                return new { ok = true, note };
+            }),
+
+        new("save_crew", "Create or change a crew",
+            "Creates a crew, or replaces the member list of the crew with this name. Members are in-game names (PSN online ids or RPCN names). Admin tokens only.",
+            new JsonObject
+            {
+                ["type"] = "object",
+                ["properties"] = new JsonObject
+                {
+                    ["name"] = new JsonObject { ["type"] = "string", ["description"] = "Crew name, 1-40 characters." },
+                    ["members"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "2-16 in-game names." }
+                },
+                ["required"] = new JsonArray("name", "members"),
+                ["additionalProperties"] = false
+            }, true, false, (a, c) =>
+            {
+                var name = Str(a, "name") ?? "";
+                var members = (a["members"] as JsonArray ?? new JsonArray()).Select(n => n?.GetValue<string>() ?? "").ToList();
+                var err = c.Crews.Save(name, members, Who(c));
+                if (err != null) throw new ToolError(err);
+                Logger.Warning("[Admin] {0} saved crew '{1}': {2}", Who(c), name.Trim(), string.Join(", ", members));
+                return new { ok = true };
+            }),
+
+        new("delete_crew", "Delete a crew",
+            "Deletes a crew by name. Admin tokens only.",
+            Schema(("name", "string", "The crew's name.", true)), true, true, (a, c) =>
+            {
+                var name = Str(a, "name") ?? "";
+                if (!c.Crews.Delete(name)) throw new ToolError($"No crew '{name}'.");
+                Logger.Warning("[Admin] {0} deleted crew '{1}'", Who(c), name);
                 return new { ok = true };
             }),
 

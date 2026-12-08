@@ -62,11 +62,19 @@ public sealed class AdminSettings
     public McpSettings Mcp { get; set; } = new();
 }
 
+public sealed class MatchmakingSettings
+{
+    /// <summary>Quick match may also put strangers in "Friends Can Join" lobbies. Off: only
+    /// crewmates (and admin placements) reach those.</summary>
+    public bool FillFriendsLobbies { get; set; }
+}
+
 public sealed class AppSettings
 {
     public DnsOptions Dns { get; set; } = new();
     public PlayerAccessSettings PlayerAccess { get; set; } = new();
     public AdminSettings Admin { get; set; } = new();
+    public MatchmakingSettings Matchmaking { get; set; } = new();
 }
 
 /// <summary>Loads and saves data/settings.json. Updates replace the whole object.</summary>

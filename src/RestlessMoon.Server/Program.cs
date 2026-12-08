@@ -68,6 +68,10 @@ if (cli.DashboardPort != null || cli.HttpsPort != null)
 
 // Who may play: checked at every Blaze login.
 BlazeDispatcher.LoginGate = a => PlayerAccess.Check(settings.Current.PlayerAccess, a);
+// Quick match: crews and the "fill Friends Can Join lobbies" option.
+var crews = new CrewStore(dataDir);
+BlazeDispatcher.SameCrew = crews.SameCrew;
+BlazeDispatcher.FillFriendsLobbies = () => settings.Current.Matchmaking.FillFriendsLobbies;
 
 var auth = new AuthenticationService();
 var runtime = new ServerRuntime(auth, options, cert, lanIp);
@@ -136,14 +140,14 @@ app.UseWebSockets();
 if (!cli.Headless)
 {
     LiveFeed.Wire();
-    RestlessMoon.Server.Mcp.McpEndpoint.UseMcp(app, settings, mcpTokens, runtime);   // own token auth, before the cookie login
+    RestlessMoon.Server.Mcp.McpEndpoint.UseMcp(app, settings, mcpTokens, runtime, crews);   // own token auth, before the cookie login
     app.UseAdminGuards(settings, certs);
     app.UseAuthentication();
     app.UseAdminLoginGate();
     app.UseDefaultFiles();
     app.UseStaticFiles();
     app.Map("/ws", LiveFeed.HandleAsync);
-    app.MapAdminApi(accounts, settings, certs, mcpTokens);
+    app.MapAdminApi(accounts, settings, certs, mcpTokens, crews);
 
     Logger.Info("[Web] Admin site: https://localhost:{0}/  (and https://{1}:{0}/ from {2})", httpsPort, lanIp,
         settings.Current.Admin.AllowFrom switch

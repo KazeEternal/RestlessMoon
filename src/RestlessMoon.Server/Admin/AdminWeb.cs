@@ -164,11 +164,12 @@ public static class AdminWeb
     public sealed record RoleBody(AdminRole Role);
     public sealed record PasswordBody(string? Current, string? Password);
     public sealed record EntryBody(string? Entry, long? DisconnectBlazeId);
+    public sealed record CrewBody(string? Name, List<string>? Members);
     public sealed record McpConfigBody(bool Enabled, AdminAllowFrom AllowFrom);
     public sealed record McpTokenBody(string? Name, McpScope Scope);
 
     public static void MapAdminApi(this WebApplication app, AdminAccounts accounts, SettingsStore settings, AdminCertificates certs,
-        RestlessMoon.Server.Mcp.McpTokens mcpTokens)
+        RestlessMoon.Server.Mcp.McpTokens mcpTokens, CrewStore crews)
     {
         // ---------------- auth
         app.MapGet("/api/auth/state", (HttpContext ctx) => Results.Json(new
@@ -249,8 +250,44 @@ public static class AdminWeb
         app.MapGet("/api/lobbies", () => Results.Json(new
         {
             games = BlazeDispatcher.AdminGames(),
-            playgroups = BlazeDispatcher.AdminPlaygroups()
+            playgroups = BlazeDispatcher.AdminPlaygroups(),
+            searches = BlazeDispatcher.AdminMatchmaking().Select(m => new { id = m.Id, blazeId = m.BlazeId, name = m.Name, started = m.Started, rules = m.Rules }),
+            placements = BlazeDispatcher.AdminPlacements().Select(p => new { blazeId = p.BlazeId, name = p.Name, gameId = p.GameId, until = p.Until, admin = p.Admin }),
+            online = BlazeDispatcher.AdminPlayers().Where(p => p.Online).Select(p => new { p.BlazeId, p.Name, p.GameId }),
+            crews = crews.List(),
+            fillFriendsLobbies = settings.Current.Matchmaking.FillFriendsLobbies
         }));
+
+        app.MapPost("/api/games/{gid}/place/{pid}", (HttpContext ctx, ulong gid, long pid, ServerRuntime rt) =>
+        {
+            if (!AtLeast(ctx, AdminRole.Admin)) return Forbidden("Viewers can't place players.");
+            if (rt.Dispatcher == null) return Bad("The Blaze server is stopped.");
+            return Results.Json(new { ok = true, note = rt.Dispatcher.AdminPlacePlayer(pid, gid, Who(ctx)) });
+        });
+
+        app.MapDelete("/api/placements/{pid}", (HttpContext ctx, long pid) =>
+        {
+            if (!AtLeast(ctx, AdminRole.Admin)) return Forbidden("Viewers can't change placements.");
+            return BlazeDispatcher.AdminCancelPlacement(pid) ? Results.Json(new { ok = true }) : Results.NotFound();
+        });
+
+        // ---------------- crews
+        app.MapPost("/api/crews", (HttpContext ctx, CrewBody b) =>
+        {
+            if (!AtLeast(ctx, AdminRole.Admin)) return Forbidden("Viewers can't change crews.");
+            var err = crews.Save(b.Name ?? "", b.Members ?? new(), Who(ctx));
+            if (err != null) return Bad(err);
+            Logger.Warning("[Admin] {0} saved crew '{1}': {2}", Who(ctx), b.Name?.Trim() ?? "", string.Join(", ", b.Members ?? new()));
+            return Results.Json(new { ok = true });
+        });
+
+        app.MapDelete("/api/crews/{name}", (HttpContext ctx, string name) =>
+        {
+            if (!AtLeast(ctx, AdminRole.Admin)) return Forbidden("Viewers can't change crews.");
+            if (!crews.Delete(name)) return Results.NotFound();
+            Logger.Warning("[Admin] {0} deleted crew '{1}'", Who(ctx), name);
+            return Results.Json(new { ok = true });
+        });
 
         app.MapGet("/api/players", () =>
         {

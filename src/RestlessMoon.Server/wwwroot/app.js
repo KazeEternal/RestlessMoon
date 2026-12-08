@@ -112,6 +112,8 @@
 
   // ------------------------------------------------------------ lobbies
   async function refreshLobbies() {
+    // Don't rebuild the list while someone is picking a player to place.
+    if (document.activeElement && document.activeElement.matches('#gameList select')) return;
     let r; try { r = await api('GET', '/api/lobbies'); } catch { return; }
     const list = $('gameList');
     if (!r.games.length) list.replaceChildren(h('div', { class: 'card empty' }, 'No games right now.'));
@@ -128,6 +130,7 @@
                 act(() => api('POST', `/api/games/${g.id}/close`), 'Game closed.');
             } }, 'Close game'))),
         h('div', { class: 'muted', style: 'margin:4px 0 8px' }, `Host: ${g.hostName} · host migration ${g.migratable ? 'allowed' : 'off'} · settings ${g.settings}`),
+        can('Admin') && placeControl(g, r.online),
         h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Slot'), h('th', {}, 'Player'), h('th', {}, 'State'), h('th', {}, ''))),
           h('tbody', {}, g.players.map(p => h('tr', {},
             h('td', {}, p.slot),
@@ -144,6 +147,31 @@
           )))));
     }));
 
+    // quick-match searches and admin placements
+    const rows = [
+      ...r.searches.map(m => h('tr', {}, h('td', {}, m.name), h('td', {}, tag('searching', 'warn')), h('td', {}, ago(m.started)), h('td', { class: 'mono' }, m.rules), h('td', {}))),
+      ...r.placements.map(p => h('tr', {}, h('td', {}, p.name), h('td', {}, tag('placed', 'ok')), h('td', {}, `→ game #${p.gameId}`),
+        h('td', { class: 'muted' }, `next quick match, by ${p.admin}, until ${time(p.until)}`),
+        h('td', {}, can('Admin') && h('button', { class: 'small', onclick: () => act(() => api('DELETE', `/api/placements/${p.blazeId}`), 'Placement cancelled.') }, 'Cancel'))))];
+    $('mmList').replaceChildren(
+      rows.length ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Player'), h('th', {}, ''), h('th', {}, 'Waiting'), h('th', {}, 'Details'), h('th', {}, ''))), h('tbody', {}, rows))
+        : h('div', { class: 'empty' }, 'Nobody is searching right now.'),
+      h('div', { class: 'muted', style: 'margin-top:6px' }, r.fillFriendsLobbies
+        ? 'Quick match also fills "Friends Can Join" lobbies (Settings).' : 'Quick match leaves "Friends Can Join" lobbies to crewmates (Settings).'));
+
+    // crews
+    $('crewList').replaceChildren(r.crews.length ? h('table', {},
+      h('thead', {}, h('tr', {}, h('th', {}, 'Crew'), h('th', {}, 'Players'), h('th', {}, ''))),
+      h('tbody', {}, r.crews.map(c => h('tr', {},
+        h('td', {}, c.name),
+        h('td', {}, c.members.map(m => h('span', { class: 'chip' }, m, r.online.some(o => o.name.toLowerCase() === m.toLowerCase()) && ' ●'))),
+        h('td', {}, can('Admin') && h('div', { class: 'actions' },
+          h('button', { class: 'small', onclick: () => { $('crewName').value = c.name; $('crewMembers').value = c.members.join(', '); $('crewMembers').focus(); } }, 'Edit'),
+          h('button', { class: 'small danger', onclick: () => {
+            if (confirm(`Delete crew ${c.name}?`)) act(() => api('DELETE', `/api/crews/${encodeURIComponent(c.name)}`), 'Crew deleted.');
+          } }, 'Delete')))))))
+      : h('div', { class: 'empty' }, 'No crews yet.'));
+
     const pg = $('pgList');
     if (!r.playgroups.length) pg.replaceChildren(h('div', { class: 'empty' }, 'No parties right now.'));
     else pg.replaceChildren(h('table', {},
@@ -152,6 +180,23 @@
         h('td', {}, p.name || ('#' + p.id)), h('td', {}, p.ownerName),
         h('td', {}, p.members.map(m => m.name).join(', ')), h('td', {}, ago(p.created)))))));
   }
+
+  // "Place a player in this game": a searching player joins now, anyone else on their next quick match.
+  function placeControl(g, online) {
+    const others = online.filter(o => !g.players.some(p => p.blazeId === o.blazeId));
+    if (!others.length || g.players.length >= (g.maxPlayers || 4)) return null;
+    const sel = h('select', {}, others.map(o => h('option', { value: o.blazeId }, o.name + (o.gameId ? ` (in game #${o.gameId})` : ''))));
+    return h('div', { style: 'display:flex;gap:6px;align-items:center;margin-bottom:8px' },
+      h('span', { class: 'muted' }, 'Place player:'), sel,
+      h('button', { class: 'small', title: 'They join now if searching, otherwise on their next Quick Match',
+        onclick: () => act(() => api('POST', `/api/games/${g.id}/place/${sel.value}`)) }, 'Place'));
+  }
+  $('crewForm').onsubmit = e => {
+    e.preventDefault();
+    const members = $('crewMembers').value.split(',').map(x => x.trim()).filter(Boolean);
+    act(() => api('POST', '/api/crews', { name: $('crewName').value.trim(), members }), 'Crew saved.')
+      .then(() => { $('crewName').value = ''; $('crewMembers').value = ''; });
+  };
 
   // ------------------------------------------------------------ players
   const accessHelp = {
@@ -307,6 +352,7 @@
     try {
       const s = settingsCache = await api('GET', '/api/settings');
       $('setAccess').value = s.playerAccess.mode;
+      $('setFillFriends').checked = s.matchmaking.fillFriendsLobbies;
       const d = s.dns;
       $('setDnsOn').checked = d.enabled; $('setDnsMode').value = d.mode; $('setDnsPort').value = d.port;
       $('setDnsUp').value = d.upstreams.join(', '); $('setDnsAnswer').value = d.answerIp;
@@ -330,6 +376,7 @@
     if (!settingsCache) return;
     const s = JSON.parse(JSON.stringify(settingsCache));
     s.playerAccess.mode = $('setAccess').value;
+    s.matchmaking.fillFriendsLobbies = $('setFillFriends').checked;
     const d = s.dns;
     d.enabled = $('setDnsOn').checked; d.mode = $('setDnsMode').value; d.port = Number($('setDnsPort').value);
     d.upstreams = $('setDnsUp').value.split(',').map(x => x.trim()).filter(Boolean);

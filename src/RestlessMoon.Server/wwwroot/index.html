@@ -41,6 +41,20 @@
     <div class="toolbar"><b>Games</b><span class="muted">Live games on this server. Refreshes every 3 seconds.</span></div>
     <div id="gameList" class="grid2"></div>
     <div class="card">
+      <h3>Quick-match searches</h3>
+      <div id="mmList"></div>
+    </div>
+    <div class="card">
+      <h3>Crews</h3>
+      <p class="muted">Players who should end up together, by in-game name (PSN or RPCN). A crew member's quick match goes to the game a crewmate is in, even a "Friends Can Join" lobby.</p>
+      <div id="crewList"></div>
+      <form id="crewForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <input id="crewName" placeholder="crew name" autocomplete="off"/>
+        <input id="crewMembers" placeholder="players, separated by commas" style="flex:1;min-width:260px" autocomplete="off"/>
+        <button class="primary">Save crew</button>
+      </form>
+    </div>
+    <div class="card">
       <h3>Playgroups (parties)</h3>
       <div id="pgList"></div>
     </div>
@@ -142,6 +156,14 @@
           <option value="BanList">Open + ban list: anyone except banned players</option>
           <option value="AllowList">Allow list: only listed players</option>
         </select></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Quick match</h3>
+      <div class="kv">
+        <div>Fill "Friends Can Join" lobbies</div>
+        <div><input type="checkbox" id="setFillFriends"/> <span class="muted">Quick match may put strangers in lobbies made with "Friends Can Join".
+          Off: only crewmates and admin placements get into those.</span></div>
       </div>
     </div>
     <div class="card">
