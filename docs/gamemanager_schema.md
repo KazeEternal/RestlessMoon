@@ -67,7 +67,7 @@ SIDL list · SLOT enum · TCAP u16 · TIDS list · TIDX u16 (default 0xFFFF) · 
 **CreateGameResponse**: GID u64
 
 **NotifyGameSetup**: GAME ReplicatedGameData · PROS list<ReplicatedGamePlayer> · QUEU list<ReplicatedGamePlayer> · REAS union GameSetupReason
-- GameSetupReason union members: 0 DatalessSetupContext{DCTX} · 1 MatchmakingSetupContext{FIT, MAXF, MSID, RSLT, USID} · 2/3 IndirectJoinGameSetupContext{GRID, RPVC}. The member tag on the wire is `VALU`.
+- GameSetupReason union members: 0 DatalessSetupContext{DCTX} · 1 ResetDedicatedServerSetupContext · 2 IndirectJoinGameSetupContext{GRID, RPVC} · 3 MatchmakingSetupContext{FIT, MAXF, MSID, RSLT, USID} · 4 IndirectMatchmakingSetupContext. The member tag on the wire is `VALU`. (Member 3 for matchmaking is confirmed from onNotifyGameSetup, which looks a member-3 value's MSID up in its matchmaking sessions.)
 
 **ReplicatedGameData**: ADMN list<BlazeId> · ATTR map · CAP list<u16> · CRIT map · GID u64 · GNAM str · GPVH u64 · GSET ·
 GSID u64 · GSTA enum · GTYP · GURL · HNET list<NetworkAddress> · HSES u64 · IGNO · MATR map · MCAP u16 ·
@@ -127,4 +127,4 @@ byte is 0x01–0x7F is a union element, because a real struct starts with a tag 
 - **Job found** (our createGame case): FUN_009f3f24 (createGameJob) checks VSTR against
   GameProtocolVersionString, and preInitGameNetwork requires PHST/THST. The job then completes and
   SessionBlaze::CreateGameCallback (0x5a2164) fires.
-- **Member 1 (matchmaking)** with a non-null result takes a separate failure/finish path.
+- **Member 3 (matchmaking):** the MSID is looked up in the client's matchmaking sessions, and that session is finished with the game. RSLT 0 (created) takes the host path. A game that arrives with no job and no matchmaking session is left at once.

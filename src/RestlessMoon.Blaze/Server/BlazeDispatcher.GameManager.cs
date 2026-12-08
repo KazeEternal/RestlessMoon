@@ -125,6 +125,8 @@ public sealed partial class BlazeDispatcher
             GmMigrateGame => GmHandleMigrateGame(conn, req, f, me, outbox),
             GmFinalizeGameCreation => GmHandleFinalize(req, f),
             GmUpdateGameSession => GmHandleFinalize(req, f),
+            GmStartMatchmaking => GmHandleStartMatchmaking(conn, req, f, me, outbox),
+            GmCancelMatchmaking => GmHandleCancelMatchmaking(conn, req, f, me, outbox),
             _ => null
         };
         if (resp == null)
@@ -184,8 +186,10 @@ public sealed partial class BlazeDispatcher
         var resp = req.MakeResponse(new TdfBuilder().Int("GID", (long)g.Id).Build());
         outbox.Add(BlazePacket.Notification(BlazeComponents.GameManager, GmNotifyGameSetup,
             BuildNotifyGameSetup(g, SetupCreateGame)));
-        Logger.Info("[GameManager] createGame '{0}' -> GID {1} host {2} NTOP {3} VOIP {4} PMAX {5} VSTR '{6}' PGID '{7}' attrs: {8}; reply + NotifyGameSetup (host STAT {9})",
-            g.Name, g.Id, me, g.Ntop, g.Voip, g.Pmax, g.Vstr, g.PlaygroupId, FormatAttrs(g.Attrs), HostInitialPlayerState);
+        Logger.Info("[GameManager] createGame '{0}' -> GID {1} host {2} NTOP {3} VOIP {4} PMAX {5} VSTR '{6}' PGID '{7}' attrs: {8}; reply + NotifyGameSetup (host STAT {9}) GSET 0x{10:X}{11}",
+            g.Name, g.Id, me, g.Ntop, g.Voip, g.Pmax, g.Vstr, g.PlaygroupId, FormatAttrs(g.Attrs), HostInitialPlayerState,
+            g.Settings, (g.Settings & OpenToMatchmakingSetting) != 0 ? " (open to matchmaking)" : "");
+        MmOfferGame(g);
         return resp;
     }
 
@@ -198,28 +202,9 @@ public sealed partial class BlazeDispatcher
             Logger.Warning("[GameManager] joinGame GID {0} not found; answering empty-success (stub)", gid);
             return req.MakeResponse(Array.Empty<byte>());
         }
-        GmPlayer p;
-        List<BlazeConnection> others;
-        lock (GmLock)
-        {
-            p = g.Players.FirstOrDefault(x => x.BlazeId == me) ?? new GmPlayer();
-            if (p.BlazeId == 0)
-            {
-                long slot = 0;
-                while (g.Players.Any(x => x.Slot == slot)) slot++;
-                p.BlazeId = me;
-                p.Name = conn.PersonaName;
-                p.PnetRaw = Get(f, "PNET") is { Type: TdfCodec.TypeUnion } u ? u.Value : null;
-                p.Slot = slot;
-                p.State = PlayerActiveConnecting;
-                p.JoinTime = NowMicros();
-                p.Attrs = Get(f, "ATTR")?.AsRawStringMap() ?? new();
-                g.Players.Add(p);
-            }
-            others = g.Players.Where(x => x.BlazeId != me)
-                .Select(x => ConnectionsByBlazeId.TryGetValue(x.BlazeId, out var c) ? c : null)
-                .Where(c => c != null).Cast<BlazeConnection>().ToList();
-        }
+        var (p, others) = GmAddJoiningPlayer(g, conn, me,
+            Get(f, "PNET") is { Type: TdfCodec.TypeUnion } u ? u.Value : null,
+            Get(f, "ATTR")?.AsRawStringMap() ?? new());
         var resp = req.MakeResponse(new TdfBuilder().Int("GID", (long)g.Id).Int("JGS", 0 /* JOINED_GAME */).Build());
         outbox.Add(BlazePacket.Notification(BlazeComponents.GameManager, GmNotifyGameSetup, BuildNotifyGameSetup(g, SetupJoinGame)));
         byte[] joining;
@@ -261,6 +246,7 @@ public sealed partial class BlazeDispatcher
         {
             lock (GmLock) g.State = gsta;
             GmNotifyAll(g, conn, outbox, GmNotifyGameStateChange, new TdfBuilder().Int("GID", gid).Int("GSTA", gsta).Build());
+            MmOfferGame(g);
         }
         Logger.Info("[GameManager] advanceGameState GID {0} -> {1} ({2})", gid, gsta, GameStateName(gsta));
         return req.MakeResponse(Array.Empty<byte>());
@@ -275,6 +261,7 @@ public sealed partial class BlazeDispatcher
         {
             lock (GmLock) g.Settings = gset;
             GmNotifyAll(g, conn, outbox, GmNotifyGameSettingsChange, new TdfBuilder().Int("ATTR", gset).Int("GID", gid).Build());
+            MmOfferGame(g);
         }
         Logger.Info("[GameManager] setGameSettings GID {0} GSET 0x{1:X}", gid, gset);
         return req.MakeResponse(Array.Empty<byte>());
@@ -548,6 +535,7 @@ public sealed partial class BlazeDispatcher
     /// <summary>Connection-loss cleanup for GameManager (called from OnDisconnected).</summary>
     private void GmOnDisconnected(BlazeConnection conn)
     {
+        MmOnDisconnected(conn);
         List<GmGame> mine;
         lock (GmLock) mine = Games.Values.Where(x => x.Players.Any(p => p.BlazeId == conn.BlazeId)).ToList();
         foreach (var g in mine) GmRemovePlayer(g, conn.BlazeId, RemovedPlayerConnLost, 0, conn, outbox: null);
