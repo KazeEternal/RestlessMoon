@@ -41,7 +41,8 @@ an internet VPS.
 | Web admin site: lobbies, players, bans, live logs | ✅ works |
 | Matchmaking with strangers (public games, quick match) | ⏳ not implemented yet; play with friends through parties and invites |
 | Leaderboards and stat screens | ⏳ requests captured, not implemented (planned as an admin opt-in) |
-| PS3 version on the RPCS3 emulator | ❓ not tested yet (same game as on the PS3, so it may already work) |
+| PS3 version on the RPCS3 emulator | ✅ connects and signs in, with RPCN and a one-line game patch ([docs/rpcs3.md](docs/rpcs3.md)) |
+| RPCS3 and real PS3s in the same game | ⏳ needs matchmaking (friends lists and invites don't cross between RPCN and PSN) |
 | Xbox 360 version, on a real console | ❓ not investigated yet |
 | Xbox 360 version, on the Xenia emulator | ❓ not investigated yet |
 | Recompiled (static recompilation) ports of Fuse | ❓ not investigated yet |
@@ -83,6 +84,7 @@ parties and game management, so a small VPS or a Raspberry Pi is plenty.
 - [x] Built-in DNS with LAN and public modes
 - [x] Secure web admin site (accounts, lobbies, players, bans, live logs)
 - [x] Deploy kits for a Linux VPS, Raspberry Pi and Windows
+- [x] RPCS3 support through RPCN, with a game patch for Fuse's PSN age check ([docs/rpcs3.md](docs/rpcs3.md))
 
 **Next:**
 - [ ] **Matchmaking with strangers** (public games and quick match): capture what Fuse asks for, then place
@@ -98,8 +100,6 @@ parties and game management, so a small VPS or a Raspberry Pi is plenty.
 **Exploring:**
 - [ ] **Xbox 360 version:** how it reaches Blaze, and whether it can be redirected (it may need a modded
   console).
-- [ ] **RPCS3** (PS3 emulator): test the PS3 version against RestlessMoon. Pointing RPCS3's DNS setting at the
-  server should be all it needs.
 - [ ] **Xenia** (Xbox 360 emulator): whether the 360 version can reach RestlessMoon from Xenia's
   networking.
 - [ ] **Recompiled ports** (static recompilation of Fuse): what their online code expects from the
@@ -201,6 +201,7 @@ Useful command-line options (`--help` lists them all):
 These docs come from tracing real console traffic and the game's network code:
 
 - [docs/deploy.md](docs/deploy.md): installing on Linux, Raspberry Pi and Windows.
+- [docs/rpcs3.md](docs/rpcs3.md): playing on the RPCS3 emulator (RPCN setup and the game patch).
 - [docs/admin_site_and_dns.md](docs/admin_site_and_dns.md): the admin site, security model and DNS modes.
 - [docs/gamemanager_schema.md](docs/gamemanager_schema.md): GameManager messages as Fuse uses them.
 - [docs/playgroups_schema.md](docs/playgroups_schema.md): parties (PlayGroups).

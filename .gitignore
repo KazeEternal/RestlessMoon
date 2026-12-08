@@ -161,3 +161,7 @@ PublishProfiles/
 # Temporary files
 *.tmp
 *.temp
+
+# packet captures
+*.pcap
+*.pcapng
