@@ -61,7 +61,7 @@
     t.classList.add('active');
     $(t.dataset.v).classList.add('active');
     if (t.dataset.v === 'settings') loadSettings();
-    if (t.dataset.v === 'accounts') loadAdmins();
+    if (t.dataset.v === 'accounts') { loadAdmins(); loadMcp(); }
     location.hash = t.dataset.v;
   });
   const openHash = () => {
@@ -93,6 +93,7 @@
       $('btnStart').disabled = $('btnStop').disabled = !can('Admin');
       document.querySelector('.tab[data-v="settings"]').classList.toggle('hidden', me.role === 'Viewer');
       $('adminsCard').style.display = me.role === 'Owner' ? '' : 'none';
+      $('mcpCard').style.display = me.role === 'Owner' ? '' : 'none';
       if (s.cert) $('sKey').textContent = s.cert.keyPath;
     } catch {}
   }
@@ -387,9 +388,47 @@
     } catch (err) { toast(err.message, true); }
   };
 
+  // ------------------------------------------------------------ MCP (AI assistants)
+  let mcpInfo = null;
+  async function loadMcp() {
+    if (me.role !== 'Owner') return;
+    let m; try { m = mcpInfo = await api('GET', '/api/mcp'); } catch (e) { toast(e.message, true); return; }
+    $('mcpOn').checked = m.enabled; $('mcpAllow').value = m.allowFrom;
+    $('mcpUrls').textContent = m.allowFrom === 'Local' ? m.localUrl : `${m.localUrl}  or  ${m.lanUrl}`;
+    $('mcpRows').replaceChildren(...(m.tokens.length ? m.tokens.map(t => h('tr', {},
+      h('td', {}, t.name),
+      h('td', {}, t.scope === 'Admin' ? 'Admin' : 'Read-only'),
+      h('td', { class: 't' }, new Date(t.created).toLocaleDateString(), t.createdBy && ' by ' + t.createdBy),
+      h('td', { class: 't' }, t.lastUsed ? new Date(t.lastUsed).toLocaleString() : 'not since the server started'),
+      h('td', {}, h('button', { class: 'small danger', onclick: () => {
+        if (confirm(`Revoke the MCP token "${t.name}"? Assistants using it lose access at once.`))
+          act(() => api('DELETE', `/api/mcp/tokens/${encodeURIComponent(t.name)}`), 'Token revoked.').then(loadMcp);
+      } }, 'Revoke')))) : [h('tr', {}, h('td', { colspan: 5, class: 'muted' }, 'No tokens yet.'))]));
+  }
+  $('mcpSave').onclick = () => act(() => api('POST', '/api/mcp/config', { enabled: $('mcpOn').checked, allowFrom: $('mcpAllow').value }),
+    'MCP settings saved.').then(loadMcp);
+  $('mcpAdd').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const name = $('mcpName').value.trim();
+      const r = await api('POST', '/api/mcp/tokens', { name, scope: $('mcpScope').value });
+      const url = (mcpInfo && mcpInfo.localUrl) || (location.origin + '/mcp');
+      $('mcpNewText').textContent = r.token + '\n\nClaude Code:\nclaude mcp add --transport http restlessmoon ' + url
+        + ' --header "Authorization: Bearer ' + r.token + '"';
+      $('mcpNew').style.display = '';
+      $('mcpName').value = '';
+      toast('Token made.' + ($('mcpOn').checked ? '' : ' Turn on the MCP endpoint to use it.'));
+      loadMcp();
+    } catch (err) { toast(err.message, true); }
+  };
+
   // ------------------------------------------------------------ start
   function refreshAll() { refreshStatus(); refreshLobbies(); refreshPlayers(); refreshDns(); }
-  refreshStatus().then(() => { refreshSetup(); refreshLobbies(); refreshPlayers(); refreshDns(); connect(); });
+  refreshStatus().then(() => {
+    refreshSetup(); refreshLobbies(); refreshPlayers(); refreshDns(); connect();
+    // Opened straight on #accounts: the tab loaded before we knew this admin's role.
+    if ($('accounts').classList.contains('active')) { loadAdmins(); loadMcp(); }
+  });
   setInterval(refreshStatus, 3000);
   setInterval(() => { if ($('lobbies').classList.contains('active')) refreshLobbies(); }, 3000);
   setInterval(() => { if ($('players').classList.contains('active')) refreshPlayers(); }, 5000);

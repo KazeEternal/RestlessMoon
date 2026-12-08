@@ -83,6 +83,7 @@ if (!cli.NoDns) runtime.ConfigureDns(DnsFor(settings.Current));
 else Logger.Info("[DNS] not started (--no-dns)");
 
 var accounts = new AdminAccounts(dataDir);
+var mcpTokens = new RestlessMoon.Server.Mcp.McpTokens(dataDir);
 var certs = new AdminCertificates(dataDir, lanIp);
 if (!cli.Headless) certs.Configure(settings.Current.Admin.Certificate);
 
@@ -135,13 +136,14 @@ app.UseWebSockets();
 if (!cli.Headless)
 {
     LiveFeed.Wire();
+    RestlessMoon.Server.Mcp.McpEndpoint.UseMcp(app, settings, mcpTokens, runtime);   // own token auth, before the cookie login
     app.UseAdminGuards(settings, certs);
     app.UseAuthentication();
     app.UseAdminLoginGate();
     app.UseDefaultFiles();
     app.UseStaticFiles();
     app.Map("/ws", LiveFeed.HandleAsync);
-    app.MapAdminApi(accounts, settings, certs);
+    app.MapAdminApi(accounts, settings, certs, mcpTokens);
 
     Logger.Info("[Web] Admin site: https://localhost:{0}/  (and https://{1}:{0}/ from {2})", httpsPort, lanIp,
         settings.Current.Admin.AllowFrom switch

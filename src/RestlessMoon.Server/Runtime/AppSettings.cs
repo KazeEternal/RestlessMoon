@@ -12,6 +12,16 @@ namespace RestlessMoon.Server.Runtime;
 public enum PlayerAccessMode { Open, BanList, AllowList }
 public enum AdminAllowFrom { Local, Private, Any }
 public enum CertificateMode { SelfSigned, File, LetsEncrypt }
+public enum McpScope { ReadOnly, Admin }
+
+/// <summary>The MCP endpoint (/mcp) that lets AI assistants read the server and, with an
+/// admin-scope token, act on it. Tokens live in data/mcp-tokens.json.</summary>
+public sealed class McpSettings
+{
+    public bool Enabled { get; set; }
+    /// <summary>Who may reach /mcp. Plain HTTP is accepted only from this machine.</summary>
+    public AdminAllowFrom AllowFrom { get; set; } = AdminAllowFrom.Local;
+}
 
 public sealed class PlayerAccessSettings
 {
@@ -49,6 +59,7 @@ public sealed class AdminSettings
     /// <summary>Hide player IP addresses on the admin pages.</summary>
     public bool HidePlayerIps { get; set; }
     public CertificateSettings Certificate { get; set; } = new();
+    public McpSettings Mcp { get; set; } = new();
 }
 
 public sealed class AppSettings

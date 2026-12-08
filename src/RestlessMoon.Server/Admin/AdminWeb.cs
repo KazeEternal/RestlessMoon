@@ -56,7 +56,7 @@ public static class AdminWeb
 
     private static bool IsGamePath(PathString p) => GamePrefixes.Any(g => p.StartsWithSegments(g, StringComparison.OrdinalIgnoreCase));
 
-    private static bool Allowed(AdminAllowFrom mode, IPAddress? ip)
+    internal static bool Allowed(AdminAllowFrom mode, IPAddress? ip)
     {
         if (ip == null) return false;
         return mode switch
@@ -164,8 +164,11 @@ public static class AdminWeb
     public sealed record RoleBody(AdminRole Role);
     public sealed record PasswordBody(string? Current, string? Password);
     public sealed record EntryBody(string? Entry, long? DisconnectBlazeId);
+    public sealed record McpConfigBody(bool Enabled, AdminAllowFrom AllowFrom);
+    public sealed record McpTokenBody(string? Name, McpScope Scope);
 
-    public static void MapAdminApi(this WebApplication app, AdminAccounts accounts, SettingsStore settings, AdminCertificates certs)
+    public static void MapAdminApi(this WebApplication app, AdminAccounts accounts, SettingsStore settings, AdminCertificates certs,
+        RestlessMoon.Server.Mcp.McpTokens mcpTokens)
     {
         // ---------------- auth
         app.MapGet("/api/auth/state", (HttpContext ctx) => Results.Json(new
@@ -323,6 +326,7 @@ public static class AdminWeb
             if (next == null) return Bad("Empty settings.");
 
             var cur = settings.Current;
+            next.Admin.Mcp = cur.Admin.Mcp;   // changed only through /api/mcp/config
             if (next.Admin.Certificate.Password == "********") next.Admin.Certificate.Password = cur.Admin.Certificate.Password;
             string curAdmin = System.Text.Json.JsonSerializer.Serialize(cur.Admin, SettingsStore.Json);
             string newAdmin = System.Text.Json.JsonSerializer.Serialize(next.Admin, SettingsStore.Json);
@@ -340,6 +344,48 @@ public static class AdminWeb
             bool restart = cur.Admin.HttpPort != next.Admin.HttpPort || cur.Admin.HttpsPort != next.Admin.HttpsPort
                            || (cur.Admin.Certificate.Mode == CertificateMode.LetsEncrypt) != (next.Admin.Certificate.Mode == CertificateMode.LetsEncrypt);
             return Results.Json(new { ok = true, restartNeeded = restart });
+        });
+
+        // ---------------- MCP endpoint for AI assistants (owners only)
+        app.MapGet("/api/mcp", (HttpContext ctx, ServerRuntime rt) =>
+        {
+            if (!AtLeast(ctx, AdminRole.Owner)) return Forbidden("Only owners manage AI assistant access.");
+            var a = settings.Current.Admin;
+            return Results.Json(new
+            {
+                enabled = a.Mcp.Enabled,
+                allowFrom = a.Mcp.AllowFrom.ToString(),
+                localUrl = $"http://localhost:{a.HttpPort}/mcp",
+                lanUrl = $"https://{rt.LanIp}:{a.HttpsPort}/mcp",
+                tokens = mcpTokens.List().Select(t => new { t.Token.Name, scope = t.Token.Scope.ToString(), t.Token.Created, t.Token.CreatedBy, t.LastUsed })
+            });
+        });
+
+        app.MapPost("/api/mcp/config", (HttpContext ctx, McpConfigBody b) =>
+        {
+            if (!AtLeast(ctx, AdminRole.Owner)) return Forbidden("Only owners manage AI assistant access.");
+            var next = settings.Clone();
+            next.Admin.Mcp = new McpSettings { Enabled = b.Enabled, AllowFrom = b.AllowFrom };
+            settings.Update(next);
+            Logger.Warning("[Admin] {0} {1} the MCP endpoint (allow from {2})", Who(ctx), b.Enabled ? "enabled" : "disabled", b.AllowFrom);
+            return Results.Json(new { ok = true });
+        });
+
+        app.MapPost("/api/mcp/tokens", (HttpContext ctx, McpTokenBody b) =>
+        {
+            if (!AtLeast(ctx, AdminRole.Owner)) return Forbidden("Only owners manage AI assistant access.");
+            var err = mcpTokens.Create(b.Name ?? "", b.Scope, Who(ctx), out var token);
+            if (err != null) return Bad(err);
+            Logger.Warning("[Admin] {0} made {1} MCP token '{2}'", Who(ctx), b.Scope, b.Name?.Trim() ?? "");
+            return Results.Json(new { ok = true, token });
+        });
+
+        app.MapDelete("/api/mcp/tokens/{name}", (HttpContext ctx, string name) =>
+        {
+            if (!AtLeast(ctx, AdminRole.Owner)) return Forbidden("Only owners manage AI assistant access.");
+            if (!mcpTokens.Revoke(name)) return Results.NotFound();
+            Logger.Warning("[Admin] {0} revoked MCP token '{1}'", Who(ctx), name);
+            return Results.Json(new { ok = true });
         });
 
         // ---------------- admin accounts (owners only)
