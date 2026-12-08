@@ -91,8 +91,7 @@ parties and game management, so a small VPS or a Raspberry Pi is plenty.
 - [x] MCP endpoint for AI assistants ([docs/mcp.md](docs/mcp.md))
 
 **Next:**
-- [ ] **Crews on hardware:** test crews and "place player" with three consoles. Then check whether the in-game friends
-  list can show crewmates (so a PS3 can join an RPCS3 friend directly).
+- [ ] **Crews on hardware:** test crews and "place player" with three consoles.
 - [ ] **Leaderboards and stat screens**, as an admin opt-in: keep per-player totals from match reports, and
   answer `FusePointsLB`.
 - [ ] **Move to .NET 10** (.NET 8 is out of support; it already runs on 10 through roll-forward).
